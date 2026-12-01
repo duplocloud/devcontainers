@@ -46,6 +46,10 @@ install_with_pip() {
   [[ "$VERSION" != "latest" ]] && pkg="duplocloud-client==${VERSION#v}"
   echo "Installing $pkg globally via pip"
   python3 -m pip install --break-system-packages "$pkg"
+  if [ "${AI:-true}" = "true" ]; then
+    echo "Installing duplocloud-mcp globally via pip"
+    python3 -m pip install --break-system-packages duplocloud-mcp
+  fi
 }
 
 install_binary() {
@@ -93,10 +97,13 @@ JSON
 echo "Installing duploctl..."
 if has_pip; then
   install_with_pip
+  if [ "${AI:-true}" = "true" ]; then
+    write_declaration
+  fi
 else
   install_binary
-fi
-if [ "${AI:-true}" = "true" ]; then
-  write_declaration
+  if [ "${AI:-true}" = "true" ]; then
+    echo "NOTE: the duploctl MCP server requires the duplocloud-mcp Python package; install via pip to enable AI integration. No AI declaration written."
+  fi
 fi
 echo "Done."

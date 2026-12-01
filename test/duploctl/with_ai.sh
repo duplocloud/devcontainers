@@ -15,4 +15,7 @@ check "declaration content" node -e "
   if (JSON.stringify(m.args) !== '[\"mcp\"]') process.exit(1);
 "
 
+check "duplocloud-mcp installed" bash -c "python3 -c 'import duplocloud.mcp' </dev/null"
+check "duploctl mcp registered" bash -c "duploctl mcp --help </dev/null"
+
 reportResults

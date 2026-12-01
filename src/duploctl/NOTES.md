@@ -58,7 +58,7 @@ With the `ai` option on (the default), the feature writes `/usr/local/share/dupl
 
 > Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
 
-Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync` and register a stdio MCP server that runs `duploctl mcp`. It uses the `duploctl` on the `PATH`, so the agent needs your DuploCloud credentials in its environment the same way the CLI does. The feature does not depend on `ai` or any agent. Set `"ai": false` to skip it.
+Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync` and register a stdio MCP server that runs `duploctl mcp`. The `mcp` command is a plugin from the separate [`duplocloud-mcp`](https://pypi.org/project/duplocloud-mcp/) Python package, not part of `duplocloud-client`. When `ai` is on and the pip install path is used, the feature also installs `duplocloud-mcp` (latest). On the binary path (no Python/pip) the MCP server is unavailable, so no declaration is written and the install prints a note. It uses the `duploctl` on the `PATH`, so the agent needs your DuploCloud credentials in its environment the same way the CLI does. The feature does not depend on `ai` or any agent. Set `"ai": false` to skip it.
 
 ## References 
 
@@ -68,3 +68,5 @@ Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read i
 
 - [duploctl documentation](https://cli.duplocloud.com/)
 - [duploctl repository and releases](https://github.com/duplocloud/duploctl)
+- [duplocloud-mcp repository](https://github.com/duplocloud/mcp)
+- [duplocloud-mcp on PyPI](https://pypi.org/project/duplocloud-mcp/)

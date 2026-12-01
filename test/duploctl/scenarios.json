@@ -16,7 +16,7 @@
     }
   },
   "with_ai": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/python:3",
     "features": {
       "ai": {},
       "duploctl": {}
@@ -28,6 +28,12 @@
       "duploctl": {
         "ai": false
       }
+    }
+  },
+  "binary_latest_ai_default": {
+    "image": "debian:13",
+    "features": {
+      "duploctl": {}
     }
   }
 }

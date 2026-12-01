@@ -31,7 +31,7 @@ Agents are named `claude`, `codex` and `antigravity`.
   "feature": "atlassian",
   "plugins": [
     { "agents": ["claude"], "plugin": "atlassian", "marketplace": "anthropics/claude-plugins-official" },
-    { "agents": ["antigravity"], "source": "https://github.com/atlassian/atlassian-mcp-server" }
+    { "agents": ["antigravity"], "source": "https://github.com/atlassian/atlassian-mcp-server", "includesMcp": false }
   ],
   "mcp": {
     "atlassian": { "type": "http", "url": "https://mcp.atlassian.com/v2/mcp" }
@@ -42,11 +42,13 @@ Agents are named `claude`, `codex` and `antigravity`.
 - `plugins[]` (optional). Each entry lists the `agents` it applies to, and either:
   - `plugin` plus `marketplace`: a plugin from a marketplace. `marketplace` is a source (`owner/repo` or a git URL); `duplo-ai` adds the marketplace before installing the plugin.
   - `source`: a plugin repo URL installed directly.
+
+  and optionally `includesMcp` (`true` or `false`, default `true`): whether the plugin brings the declaration's MCP server for those agents.
 - `mcp` (optional) maps a server name to either:
   - `{ "type": "http", "url": "...", "headers": { "Name": "value" } }`
   - `{ "type": "stdio", "command": "...", "args": ["..."], "env": { "NAME": "value" } }`
 
-**Rule, per agent:** when any `plugins[]` entry lists the agent, that plugin is installed and the declaration's `mcp` is *not* registered for that agent (the plugin carries it). Otherwise every `mcp` server is registered.
+**Rule, per agent:** when any `plugins[]` entry lists the agent, that plugin is installed and the declaration's `mcp` is *not* registered for that agent (the plugin carries it). Otherwise every `mcp` server is registered. The exception is a plugin that does not carry the server for that agent: when every entry listing the agent has `"includesMcp": false`, the plugin is installed *and* the `mcp` servers are registered. In the example, Atlassian's repository gives Antigravity skills but no MCP server (Antigravity only loads a plugin's `mcp_config.json`), so Antigravity gets both the plugin and `mcp.atlassian`, while Claude gets only the plugin.
 
 A file that is not valid JSON or does not match the schema is reported and skipped; the other files still apply.
 

@@ -44,6 +44,49 @@ test('desiredFor: plugin listing the agent suppresses that declaration\'s mcp fo
   assert.deepEqual(agy.marketplaces, []);
 });
 
+test('desiredFor: includesMcp false keeps the declaration\'s mcp for that agent only', () => {
+  const decl = {
+    ...atlassian,
+    plugins: [
+      { agents: ['claude'], plugin: 'atlassian', marketplace: OFFICIAL },
+      { agents: ['antigravity'], source: ATLASSIAN_REPO, includesMcp: false },
+    ],
+  };
+  const agy = desiredFor('antigravity', [decl], NO_OPTIONS);
+  assert.deepEqual(agy.plugins.map(pluginId), [ATLASSIAN_REPO]);
+  assert.deepEqual(agy.mcp, { atlassian: ATLASSIAN_MCP });
+
+  const claude = desiredFor('claude', [decl], NO_OPTIONS);
+  assert.deepEqual(claude.plugins.map(pluginId), [`atlassian@${OFFICIAL}`]);
+  assert.deepEqual(claude.mcp, {}, 'the claude plugin still carries the mcp');
+
+  const codex = desiredFor('codex', [decl], NO_OPTIONS);
+  assert.deepEqual(codex.mcp, { atlassian: ATLASSIAN_MCP });
+  assert.deepEqual(codex.plugins, []);
+});
+
+test('desiredFor: includesMcp true or absent suppresses mcp; any carrying plugin wins over includesMcp false', () => {
+  for (const includesMcp of [true, undefined]) {
+    const decl = { ...atlassian, plugins: [{ agents: ['antigravity'], source: ATLASSIAN_REPO, includesMcp }] };
+    assert.deepEqual(desiredFor('antigravity', [decl], NO_OPTIONS).mcp, {}, String(includesMcp));
+  }
+  const mixed = {
+    ...atlassian,
+    plugins: [
+      { agents: ['antigravity'], source: ATLASSIAN_REPO, includesMcp: false },
+      { agents: ['antigravity'], source: 'https://github.com/acme/carrier' },
+    ],
+  };
+  assert.deepEqual(desiredFor('antigravity', [mixed], NO_OPTIONS).mcp, {});
+});
+
+test('desiredFor: includesMcp is not part of the plugin identity or state key', () => {
+  const { pluginKey } = require('../lib/plan');
+  const ref = { agents: ['antigravity'], source: ATLASSIAN_REPO, includesMcp: false };
+  assert.equal(pluginId(ref), ATLASSIAN_REPO);
+  assert.deepEqual(pluginKey(ref), { source: ATLASSIAN_REPO });
+});
+
 test('desiredFor: agent not listed in plugins gets the mcp servers', () => {
   const desired = desiredFor('codex', [atlassian], NO_OPTIONS);
   assert.deepEqual(desired.mcp, { atlassian: ATLASSIAN_MCP });

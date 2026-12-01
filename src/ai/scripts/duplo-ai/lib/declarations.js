@@ -33,6 +33,7 @@ function checkPluginRef(ref, where) {
   for (const agent of ref.agents) {
     if (!AGENTS.includes(agent)) return `${where}.agents has unknown agent ${JSON.stringify(agent)} (expected ${AGENTS.join(', ')})`;
   }
+  if (ref.includesMcp !== undefined && typeof ref.includesMcp !== 'boolean') return `${where}.includesMcp must be true or false`;
   const bySource = ref.source !== undefined;
   const byMarketplace = ref.plugin !== undefined || ref.marketplace !== undefined;
   if (bySource && byMarketplace) return `${where} needs either source, or plugin and marketplace, not both`;

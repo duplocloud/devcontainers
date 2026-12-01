@@ -102,3 +102,18 @@ test('loadAgentOptions: plugins and marketplaces starting with "-" are errors', 
   assert.match(errors.join('\n'), /x@-y/);
   assert.match(errors.join('\n'), /--scope/);
 });
+
+test('loadDeclarations: includesMcp must be a boolean when present', (t) => {
+  const dir = tmpdir(t);
+  const ref = (includesMcp) => ({ agents: ['antigravity'], source: 'https://github.com/atlassian/atlassian-mcp-server', includesMcp });
+  write(dir, 'a-false.json', { feature: 'a', plugins: [ref(false)] });
+  write(dir, 'b-true.json', { feature: 'b', plugins: [ref(true)] });
+  write(dir, 'c-string.json', { feature: 'c', plugins: [ref('false')] });
+  write(dir, 'd-null.json', { feature: 'd', plugins: [ref(null)] });
+  write(dir, 'e-number.json', { feature: 'e', plugins: [{ agents: ['claude'], plugin: 'x', marketplace: 'y', includesMcp: 0 }] });
+
+  const { declarations, errors } = loadDeclarations(dir);
+  assert.deepEqual(declarations.map((d) => d.feature), ['a', 'b']);
+  assert.equal(errors.length, 3);
+  for (const error of errors) assert.match(error, /plugins\[0\]\.includesMcp must be true or false/);
+});

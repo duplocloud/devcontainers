@@ -41,7 +41,7 @@ function write_declaration()
   "feature": "atlassian",
   "plugins": [
     { "agents": ["claude"], "plugin": "atlassian", "marketplace": "anthropics/claude-plugins-official" },
-    { "agents": ["antigravity"], "source": "https://github.com/atlassian/atlassian-mcp-server" }
+    { "agents": ["antigravity"], "source": "https://github.com/atlassian/atlassian-mcp-server", "includesMcp": false }
   ],
   "mcp": {
     "atlassian": { "type": "http", "url": "https://mcp.atlassian.com/v2/mcp" }

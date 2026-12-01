@@ -1,13 +1,13 @@
 
 # GitHub CLI (github)
 
-Installs GitHub CLI (gh) with optional GitHub Copilot CLI
+Installs GitHub CLI (gh) with optional GitHub Copilot CLI and skills support
 
 ## Example Usage
 
 ```json
 "features": {
-    "ghcr.io/duplocloud/devcontainers/github:2": {}
+    "ghcr.io/duplocloud/devcontainers/github:1": {}
 }
 ```
 
@@ -16,6 +16,7 @@ Installs GitHub CLI (gh) with optional GitHub Copilot CLI
 | Options Id | Description | Type | Default Value |
 |-----|-----|-----|-----|
 | installCopilot | Install GitHub Copilot CLI extension | boolean | false |
+| skills | Comma-separated list of Copilot skills to install (e.g., 'tf-module,api-design'). Skills are always downloaded when specified, regardless of authentication status. | string | - |
 
 ## Customizations
 
@@ -23,18 +24,22 @@ Installs GitHub CLI (gh) with optional GitHub Copilot CLI
 
 - `github.vscode-pull-request-github`
 
-## GitHub CLI Feature
+## Copilot Skills Location
+GitHub Copilot agent skills are installed to the user scope directory `~/.copilot/skills` as documented in [Copilot Agent Skills](https://code.visualstudio.com/docs/copilot/customization/agent-skills). This feature downloads skills during container creation so they are ready for Copilot to discover.
 
-Installs the GitHub CLI (`gh`), and optionally the GitHub Copilot CLI with `installCopilot`. Use the `version` option to pin `gh`.
+Example:
+```json
+{
+  "features": {
+    "ghcr.io/duplocloud/devcontainers/github:1": {
+      "skills": "tf-module,devcontainers"
+    }
+  }
+}
+```
+This installs skills into `~/.copilot/skills/` inside the container.
 
-## Upgrading from 1.x
 
-- The `skills` option and the `DUPLO_AI_SKILLS` variable are gone, along with Copilot skills from `duplocloud/ai-ops`.
-- The feature no longer depends on `ai`.
+---
 
-## Links
-
-- [GitHub CLI manual](https://cli.github.com/manual/)
-- [GitHub CLI releases](https://github.com/cli/cli/releases)
-- [About GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli)
-- [GitHub Pull Requests extension](https://marketplace.visualstudio.com/items?itemName=GitHub.vscode-pull-request-github)
+_Note: This file was auto-generated from the [devcontainer-feature.json](https://github.com/duplocloud/devcontainers/blob/main/src/github/devcontainer-feature.json).  Add additional notes to a `NOTES.md`._

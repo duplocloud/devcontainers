@@ -1,5 +1,5 @@
 {
-  "with_copilot": {
+  "copilot_install_smoke": {
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
     "features": {
       "git": {},

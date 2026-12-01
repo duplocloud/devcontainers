@@ -10,6 +10,9 @@ jobs:
       contents: write
       pull-requests: write
       packages: write
+      # dispatch CI on the docs branch: runs started by GITHUB_TOKEN events
+      # are suppressed, workflow_dispatch is the one exception
+      actions: write
     steps:
       - uses: actions/checkout@v6
 
@@ -22,25 +25,58 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # Commits through the GitHub API with the job's own token: commits a bot
+      # makes via the API with no custom author/committer are signed by GitHub,
+      # which the main ruleset requires. Runs started by GITHUB_TOKEN events are
+      # suppressed, so CI is dispatched explicitly to get test-global reported.
       - name: Create PR for Documentation
-        id: push_image_info
+        uses: actions/github-script@v9
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -e
-          echo "Start."
-          # Configure git and Push updates
-          git config --global user.email github-actions[bot]@users.noreply.github.com
-          git config --global user.name github-actions[bot]
-          git config pull.rebase false
-          branch=automated-documentation-update-$GITHUB_RUN_ID
-          git checkout -b $branch
-          message='Automated documentation update'
-          # Add / update and commit
-          git add */**/README.md
-          git commit -m 'Automated documentation update [skip ci]' || export NO_UPDATES=true
-          # Push
-          if [ "$NO_UPDATES" != "true" ] ; then
-              git push origin "$branch"
-              gh pr create --title "$message" --body "$message"
-          fi
+          BRANCH: automated-documentation-update-${{ github.run_id }}
+          DOCS: src/*/README.md
+        with:
+          script: |
+            const fs = require('fs')
+            const { owner, repo } = context.repo
+            const { BRANCH: branch, DOCS: docs } = process.env
+            const title = 'Automated documentation update'
+
+            // `add -A` folds new files in, so one diff covers add/modify/delete
+            await exec.exec('git', ['add', '-A', '--', docs])
+            const { stdout } = await exec.getExecOutput('git', [
+              'diff', '--cached', '--name-status', '--no-renames', '-z',
+              '--', docs,
+            ])
+            const fields = stdout.split('\0').filter(Boolean)
+            const tree = []
+            for (let i = 0; i < fields.length; i += 2) {
+              const [status, path] = [fields[i], fields[i + 1]]
+              tree.push(status === 'D'
+                ? { path, mode: '100644', type: 'blob', sha: null }
+                : { path, mode: '100644', type: 'blob',
+                    content: fs.readFileSync(path, 'utf8') })
+            }
+            if (!tree.length) {
+              core.info('No documentation changes; nothing to do.')
+              return
+            }
+
+            const { data: parent } = await github.rest.git.getCommit({
+              owner, repo, commit_sha: context.sha })
+            const { data: newTree } = await github.rest.git.createTree({
+              owner, repo, base_tree: parent.tree.sha, tree })
+            const { data: commit } = await github.rest.git.createCommit({
+              owner, repo, message: title, tree: newTree.sha,
+              parents: [context.sha] })
+            core.info(`commit ${commit.sha} verified=${commit.verification?.verified}`)
+
+            await github.rest.git.createRef({
+              owner, repo, ref: `refs/heads/${branch}`, sha: commit.sha })
+            const { data: pr } = await github.rest.pulls.create({
+              owner, repo, title, head: branch, base: 'main',
+              body: 'Regenerated feature READMEs from the release run.' })
+            core.info(`opened ${pr.html_url}`)
+
+            await github.rest.actions.createWorkflowDispatch({
+              owner, repo, workflow_id: 'test.yml', ref: branch })
+            core.info(`dispatched test.yml on ${branch}`)

@@ -406,7 +406,7 @@ CONTRIBUTING.md covers:
   - `1.0.6` → `1.1.0`
 - `src/gitkraken/`:
   - option `ai`
-  - `ai.d/gitkraken.json`: `{feature:"gitkraken", mcp:{gitkraken:{type:"stdio", command:"gk", args:["mcp"]}}}`
+  - `ai.d/gitkraken.json`: `{feature:"gitkraken", plugins:[{agents:["claude"], plugin:"gitkraken", marketplace:"anthropics/claude-plugins-official"}], mcp:{gitkraken:{type:"stdio", command:"gk", args:["mcp"]}}}`. Claude gets GitKraken's official plugin ([gitkraken/claude-plugin](https://github.com/gitkraken/claude-plugin), which runs `npx -y @gitkraken/gk mcp --plugin --host=claude`); Codex and Antigravity get the `gk mcp` stdio fallback (verify `gk mcp --help` for a `--host` flag and use it per agent only if the declaration schema allows; otherwise plain `gk mcp`).
   - `1.1.0` → `1.2.0`
 - Tests: each feature's `test.sh` checks that the declaration exists and parses. Add an `ai_disabled` scenario to each.
 

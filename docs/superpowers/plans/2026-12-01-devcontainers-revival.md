@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use skill://superpowers/subagent-driven-development/SKILL.md (recommended) or skill://superpowers/executing-plans/SKILL.md to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Bring the devcontainer features up to date, make AI integration (plugins first, MCP fallback) a built-in part of every relevant feature, and add `atlassian`, `gitlab` and `ai-antigravity`.
+**Goal:** Bring the devcontainer features up to date, make AI integration (plugins first, MCP fallback) a built-in part of every relevant feature, and add `atlassian`, `gitlab` and Antigravity (in `ai-gemini`).
 
 **Architecture:** Tool features write agent-neutral JSON declarations to `/usr/local/share/duplocloud/ai.d/` at install time. Agent features run `duplo-ai sync <agent>` at create time. `duplo-ai` is a dependency-free Node CLI shipped by the `ai` base feature, with one adapter per agent (Claude, Codex, Antigravity). It installs plugins, or else registers MCP servers, at user scope, and keeps a state file so it prunes only what it created.
 
@@ -297,7 +297,7 @@ CONTRIBUTING.md covers:
   - `on-create.sh` deleted, with `onCreateCommand` removed from the json.
   - dependsOn `ai:2`.
   - `1.0.2` → `2.0.0`.
-  - NOTES: Gemini CLI is for Code Assist Standard/Enterprise and paid GCP keys; point to `ai-antigravity` otherwise.
+  - NOTES: Gemini CLI is for Code Assist Standard/Enterprise and paid GCP keys; the same feature also installs the Antigravity CLI (Task 13).
 - `src/github/`:
   - Remove option `skills` and the skills part of `on-create.sh` (delete the file and `onCreateCommand` if nothing remains).
   - Remove the `ai` dependency and its `installsAfter` entry.
@@ -360,18 +360,20 @@ CONTRIBUTING.md covers:
   - `ai_disabled`: no declaration
 - [ ] **Step 2:** FAIL → implement → PASS. Commit `feat(gitlab): glab, VS Code extension, host option, AI declaration`.
 
-### Task 13: `ai-antigravity` feature (new) and Antigravity adapter
+### Task 13: Antigravity in `ai-gemini` and the Antigravity adapter
+
+Kelly re-scoped this task on 2026-12-01: there is no `ai-antigravity` feature.
 
 **Files:**
-- Create `src/ai-antigravity/*`:
-  - options `plugins`, `marketplaces`
-  - dependsOn `ai:2`
-  - version `1.0.0`
-  - install `agy` as `_REMOTE_USER` via `curl -fsSL https://antigravity.google/cli/install.sh | bash`
-  - symlink `/usr/local/bin/agy`
+- Modify `src/ai-gemini/*` (after Task 10 made it 2.0.0 with `dependsOn` `ai:2`):
+  - option `antigravity` (boolean, default `true`), plus options `plugins` and `marketplaces` (as in Task 8)
+  - when `antigravity` is true, install `agy` as `_REMOTE_USER` via `curl -fsSL https://antigravity.google/cli/install.sh | bash`, and symlink `/usr/local/bin/agy`
   - write `ai-agents/antigravity.json`
-  - `on-create.sh` same as Task 8
-- Create `lib/adapters/antigravity.js` (+ register it) and `test/antigravity.test.js`. Tests: `test/ai-antigravity/*`. Add to the test.yml matrices.
+  - `on-create.sh` runs `duplo-ai sync antigravity || echo ...` and always exits 0
+  - Gemini CLI stays installed as before
+  - version stays 2.0.0 (unreleased); NOTES.md documents both CLIs, adds `## Links`
+- Create `lib/adapters/antigravity.js` (+ register it) and `test/antigravity.test.js`.
+- Tests: `test/ai-gemini/*`.
 
 **Interfaces:**
 - Implements `Adapter`:
@@ -387,8 +389,10 @@ CONTRIBUTING.md covers:
 - [ ] **Step 2:** FAIL → implement → PASS (`node --test`). Feature test checks:
   - `agy --version` as the user and as root
   - `test -L /usr/local/bin/agy`
-  - the scenario with `atlassian` plus `ai-antigravity` → `duplo-ai sync antigravity` exits 0
-- [ ] **Step 3:** Commit `feat(ai-antigravity): agy CLI with plugin/MCP sync`.
+  - `gemini --version` still works
+  - scenario `antigravity_disabled` → no `agy`
+  - the scenario with `atlassian` plus `ai-gemini` → `duplo-ai sync antigravity` exits 0
+- [ ] **Step 3:** Commit `feat(ai-gemini): add Antigravity CLI with plugin/MCP sync`.
 
 ### Task 14: AI declarations for github, duploctl, gitkraken (batch)
 
@@ -413,7 +417,7 @@ CONTRIBUTING.md covers:
 ### Task 15: Final docs pass
 
 **Files:**
-- Modify: `README.md` (feature list adds `ai`, `ai-claude`, `ai-codex`, `ai-gemini`, `ai-antigravity`, `atlassian`, `gitlab`, `github`, `duploctl`, `kubernetes` with one line each; add an "AI integration" section explaining declarations and sync, with a link to `src/ai/NOTES.md`; references for acli, glab, Atlassian MCP, GitLab MCP, Antigravity CLI)
+- Modify: `README.md` (feature list adds `ai`, `ai-claude`, `ai-codex`, `ai-gemini`, `atlassian`, `gitlab`, `github`, `duploctl`, `kubernetes` with one line each; add an "AI integration" section explaining declarations and sync, with a link to `src/ai/NOTES.md`; references for acli, glab, Atlassian MCP, GitLab MCP, Antigravity CLI)
 - Modify: `AGENTS.md`, `CONTRIBUTING.md` (add "Adding AI integration to a feature": write a declaration when `ai` is true; the schema lives in `src/ai/NOTES.md`)
 - Modify: every `src/*/NOTES.md` that lacks one gets a `## Links` section (see Global Constraints) with the feature's important external links; update AGENTS.md's NOTES.md policy accordingly (the `## Links` section replaces the old "no References section" rule)
 - Modify: `test.yml`'s `test-scenarios` matrix so it lists every feature that has a `scenarios.json` (`direnv` and `gitkraken` included if they have scenarios)

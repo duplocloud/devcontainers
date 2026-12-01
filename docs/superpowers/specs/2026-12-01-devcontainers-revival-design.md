@@ -20,7 +20,7 @@ The goal is a feature set where **AI is assumed**. Every feature that touches a 
 1. Bring the repo up to date: dependencies, CI, release flow, branch hygiene, and automated update tracking.
 2. Make **plugins a first-class part of a feature**. A feature such as `atlassian` sets up everything for its tool: CLI, VS Code extension, agent plugin or MCP.
 3. One shared mechanism lets tool features contribute AI integrations and agent features consume them, without the two knowing about each other.
-4. New features: `atlassian`, `gitlab`, `ai-antigravity`.
+4. New features: `atlassian`, `gitlab`; Antigravity (`agy`) added to `ai-gemini`.
 5. Replace `duplo-skills` with plugins. `duplocloud/ai-ops` is retired, and plugins are simply git repos (marketplaces or plugin repos) referenced by source.
 6. Plan a separate leg to rethink the test strategy and refactor all the tests.
 
@@ -88,7 +88,7 @@ Per-agent mechanics (the builder verifies exact flags against current CLIs):
 |---|---|---|
 | Claude (`ai-claude`) | `claude plugin marketplace add` / `claude plugin install --scope user`, or declaratively via `extraKnownMarketplaces` + `enabledPlugins` in user settings (respect `CLAUDE_CONFIG_DIR`) | `claude mcp add-json --scope user` |
 | Codex (`ai-codex`) | `codex plugin marketplace add` / `codex plugin add` | `codex mcp add` (or `~/.codex/config.toml`, respecting `CODEX_HOME`) |
-| Antigravity (`ai-antigravity`) | `agy plugins install <url>` | `~/.gemini/config/mcp_config.json` (`serverUrl` for remote) |
+| Antigravity (`ai-gemini`) | `agy plugins install <url>` | `~/.gemini/config/mcp_config.json` (`serverUrl` for remote) |
 
 ### Secrets in MCP entries
 
@@ -150,10 +150,9 @@ The model above: `ai` v2, `duplo-ai sync`, the declaration schema, and agent fea
 - Option `host` (default `gitlab.com`) for self-hosted instances (Kelly's decision). glab is configured for that host.
 - AI: on `gitlab.com`, Claude gets the official `gitlab` plugin. On any other host, and for Codex and Antigravity, MCP `https://<host>/api/v4/mcp`. Known risk: Claude Code had OAuth-scope trouble with GitLab's hosted MCP. `glab mcp serve` (stdio, experimental) is the fallback if it is still broken.
 
-### Leg 6 — `ai-antigravity` feature (new)
+### Leg 6 — Antigravity in `ai-gemini`
 
-- Installs `agy` via Google's installer as the remote user (no Node needed). Ensure `~/.local/bin` is on PATH. Same `plugins` / `marketplaces` options and sync as the other agents.
-- **My call:** a separate feature rather than folding into `ai-gemini`, since that one stays for enterprise Gemini CLI.
+- **Kelly's decision:** no separate feature. `ai-gemini` installs both Gemini CLI (still valid for Code Assist Standard/Enterprise and paid GCP keys) and the Antigravity CLI `agy`, via Google's installer as the remote user, symlinked into `/usr/local/bin`. It gets the same `plugins` / `marketplaces` options as the other agents and runs `duplo-ai sync antigravity` at create time. An `antigravity` boolean (default `true`) lets Gemini-CLI-only users skip `agy`.
 
 ### Leg 7 — AI integrations on existing features
 
@@ -193,7 +192,6 @@ Leg 2 ships the `ai` and agent features v2 together, since they share `duplo-ai`
 **My calls (check these):**
 
 - The `atlassian` name.
-- `ai-antigravity` as a separate feature.
 - The github integration uses our own MCP declaration, not the official plugin.
 - Terraform is skipped this pass.
 - Declarations live in `/usr/local/share/duplocloud/ai.d/`.

@@ -1,6 +1,6 @@
 {
   "id": "ai-codex",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "name": "OpenAI Codex AI",
   "description": "OpenAI's Codex CLI with VS Code integration and skills support",
   "options": {
@@ -18,7 +18,7 @@
     }
   },
   "dependsOn": {
-    "ghcr.io/duplocloud/devcontainers/ai:latest": {}
+    "ghcr.io/duplocloud/devcontainers/ai:1": {}
   },
   "onCreateCommand": "bash /usr/local/share/ai-codex-on-create.sh"
 }

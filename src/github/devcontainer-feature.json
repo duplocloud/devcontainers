@@ -34,7 +34,7 @@
   ],
   "dependsOn": {
     "ghcr.io/duplocloud/devcontainers/git:1": {},
-    "ghcr.io/duplocloud/devcontainers/ai:latest": {}
+    "ghcr.io/duplocloud/devcontainers/ai:1": {}
   },
   "onCreateCommand": "bash /usr/local/share/github-on-create.sh"
 }

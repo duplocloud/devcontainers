@@ -17,8 +17,27 @@ if ! command -v unzip &> /dev/null; then
   apt-get update && apt-get install -y unzip
 fi
 
-# GitHub CLI version
-GH_VERSION="2.64.0"
+# Print the latest release tag (e.g. v2.106.0) of a GitHub repo.
+# Reads the /releases/latest redirect, which avoids the rate-limited API.
+function resolve_latest_tag() # $1=owner/repo
+{
+  local repo="$1"
+  local url
+  url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${repo}/releases/latest")" || return 1
+  printf '%s\n' "${url##*/}"
+}
+
+# GitHub CLI version: "latest" or a specific version, with or without a leading v
+GH_VERSION="${VERSION:-latest}"
+if [ "${GH_VERSION}" = "latest" ]; then
+  GH_TAG="$(resolve_latest_tag cli/cli)" || GH_TAG=""
+  if [ -z "${GH_TAG}" ] || [ "${GH_TAG}" = "latest" ]; then
+    echo "ERROR: could not resolve the latest GitHub CLI release" >&2
+    exit 1
+  fi
+  GH_VERSION="${GH_TAG}"
+fi
+GH_VERSION="${GH_VERSION#v}"
 
 # Detect OS and architecture
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"

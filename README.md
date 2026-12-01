@@ -10,7 +10,7 @@ The following sections are each a directory or file in the top level of the repo
 
 A number of features for devcontainers are included for ultimate customization. Each of these are distributed to the Github artifacts and can be used by other devcontainers to add functionality. 
 
-### `tests`
+### `test`
 
 Test scripts for each feature are included here. These can be run locally or in CI to verify the features work as expected.
 
@@ -18,14 +18,36 @@ Test scripts for each feature are included here. These can be run locally or in 
 
 The following devcontainer features are available in this repository:
 
+- **[ai](src/ai/)** - Base for the AI features: Node.js 22+ and the `duplo-ai` CLI that syncs declared plugins and MCP servers into agents
+- **[ai-claude](src/ai-claude/)** - Installs Claude Code (native build) with VS Code integration, and syncs plugins and MCP servers into it
+- **[ai-codex](src/ai-codex/)** - Installs the Codex CLI with VS Code integration, and syncs plugins and MCP servers into it
+- **[ai-gemini](src/ai-gemini/)** - Installs the Gemini CLI and the Antigravity CLI (`agy`) with VS Code integration, and syncs plugins and MCP servers into Antigravity
+- **[atlassian](src/atlassian/)** - Installs the Atlassian CLI (`acli`) and VS Code extension, and declares the Atlassian plugin and MCP server for AI agents
 - **[aws-cli](src/aws-cli/)** - Installs AWS CLI with custom aliases
 - **[direnv](src/direnv/)** - Installs direnv and a DuploCloud direnvrc
+- **[duploctl](src/duploctl/)** - Installs the duploctl CLI via pip or a prebuilt binary, and declares the DuploCloud MCP server for AI agents
 - **[gcloud-cli](src/gcloud-cli/)** - Installs Google Cloud CLI with multi-architecture support
 - **[git](src/git/)** - Configures git with user settings, signing keys, plugins, and global gitignore
-- **[gitkraken](src/gitkraken/)** - Installs GitKraken CLI and GitLens VS Code extension
+- **[github](src/github/)** - Installs the GitHub CLI (`gh`) with optional Copilot CLI, and declares the GitHub MCP server for AI agents
+- **[gitkraken](src/gitkraken/)** - Installs GitKraken CLI and GitLens VS Code extension, and declares the GitKraken plugin and MCP server for AI agents
+- **[gitlab](src/gitlab/)** - Installs the GitLab CLI (`glab`) and VS Code extension, supports self-hosted GitLab, and declares the GitLab plugin and MCP server for AI agents
+- **[kubernetes](src/kubernetes/)** - Configures Kubernetes with DuploCloud JIT authentication and VS Code extensions
 - **[onepassword-cli](src/onepassword-cli/)** - Installs 1Password CLI with automatic SSH key configuration
 - **[openvpn](src/openvpn/)** - Installs OpenVPN client for connecting to VPN networks
 - **[terraform](src/terraform/)** - Installs Terraform with DuploCloud-specific helper functions
+
+## AI Integration
+
+AI agents get their plugins and MCP servers from the features that need them, not from per-project setup.
+
+- **Declarations.** A tool feature (`atlassian`, `github`, `gitlab`, `gitkraken`, `duploctl`) has an `ai` option, on by default. When on, it writes a small JSON declaration to `/usr/local/share/duplocloud/ai.d/<feature-id>.json` listing the plugins and MCP servers it offers. Tool features never depend on an agent feature; with no agent installed the file is unused.
+- **Agents.** `ai-claude`, `ai-codex` and `ai-gemini` (Antigravity) each depend on `ai:2`. When the container is created they run `duplo-ai sync <agent>`, which installs what the declarations ask for into that agent.
+- **Plugins preferred, MCP as fallback.** Where a declaration lists a plugin for an agent, the plugin is installed and the MCP server is not registered separately, because the plugin carries it. Agents with no plugin entry get the MCP server directly. A plugin entry with `includesMcp: false` means the plugin does not bring the server, so both are installed.
+- **No secrets on disk.** Headers and environment values only reference variables, such as `Bearer ${MCP_GITHUB_TOKEN}`; `duplo-ai` never writes a resolved value.
+- **Ownership and pruning.** `duplo-ai` records only what it installed and removes those entries when they are no longer declared (feature removed, `ai` set to `false`). Anything you added by hand is left alone.
+- **Opt out.** Set `"ai": false` on a tool feature, for example when a claude.ai connector already covers the same service.
+
+The declaration schema, rules and commands are documented in [src/ai/NOTES.md](src/ai/NOTES.md).
 
 ## Creating Features
 
@@ -56,7 +78,7 @@ Defines the feature metadata per the [Features Schema](https://containers.dev/im
     }
   },
   "installsAfter": [], # transient dependencies
-  "dependOn": []       # dependencies
+  "dependsOn": {}      # dependencies
 }
 ```
 
@@ -90,19 +112,21 @@ devcontainer features test
 
 #### Test a Specific Feature
 
+Put the target (`.`) before `-f`; a path placed after `-f` is read as a second feature.
+
 ```bash
-devcontainer features test -f <feature-name>
+devcontainer features test . -f <feature-name>
 ```
 
 Example:
 ```bash
-devcontainer features test -f kubernetes
+devcontainer features test . -f kubernetes
 ```
 
 #### Test Only Scenarios
 
 ```bash
-devcontainer features test -f <feature-name> --skip-autogenerated
+devcontainer features test . -f <feature-name> --skip-autogenerated --skip-duplicated
 ```
 
 #### Test Options
@@ -137,6 +161,8 @@ Example with `gitkraken` which depends on `git`:
 }
 ```
 
+Prefer depending on an upstream devcontainer feature (`dependsOn`) over installing the tool yourself. Users can then pin a version by adding that upstream feature to their own `devcontainer.json`, as `aws-cli`, `git`, `terraform` and `kubernetes` do. Pin the major of every dependency, never `:latest`.
+
 ## Devcontainer Base Image
 
 You can use any docker image you like for the base image.
@@ -152,7 +178,13 @@ We recommend this is as a sane starting point: `mcr.microsoft.com/vscode/devcont
 - [Available Dev Container Features](https://containers.dev/features)
 - [Schema for Features json](https://containers.dev/implementors/features/)
 - [Node.js Devcontainer](https://github.com/nodejs/devcontainer)
-- [Copilot Agent Skills](https://code.visualstudio.com/docs/copilot/customization/agent-skills)
 - [GitKraken CLI Documentation](https://www.gitkraken.com/cli)
 - [GitLens VS Code Extension](https://marketplace.visualstudio.com/items?itemName=eamodio.gitlens)
 - [GitKraken Website](https://www.gitkraken.com/gitlens)
+- [Atlassian CLI (acli)](https://developer.atlassian.com/cloud/acli/)
+- [GitLab CLI (glab)](https://docs.gitlab.com/cli/)
+- [Atlassian Rovo MCP Server](https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/)
+- [GitLab MCP Server](https://docs.gitlab.com/user/gitlab_duo/model_context_protocol/mcp_server/)
+- [Antigravity CLI](https://antigravity.google/docs/getting-started)
+- [Claude Code Plugins](https://code.claude.com/docs/en/plugins)
+- [Codex Plugins](https://developers.openai.com/codex/plugins)

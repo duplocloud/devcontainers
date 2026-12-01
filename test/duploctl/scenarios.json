@@ -8,7 +8,7 @@
     }
   },
   "binary_latest": {
-    "image": "debian:latest",
+    "image": "debian:13",
     "features": {
       "duploctl": {
         "version": "latest"

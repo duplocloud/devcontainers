@@ -216,9 +216,16 @@ function installSource(ref) {
   const after = plugins();
   if (bySource(after, ref.source).some((p) => p.name === name)) return { ok: true, message: '' };
   // Installed, but not recognisable as this URL (a subfolder URL, say), so a
-  // later sync could not tell it is there: take it out again.
-  if (after.some((p) => p.name === name)) uninstall(name, (list) => list.some((p) => p.name === name));
-  return { ok: false, message: `agy did not list plugin ${name} as installed from ${ref.source}; use the repository URL` };
+  // later sync could not tell it is there: take it out again. If that fails
+  // too, say so: it stays installed and duplo-ai does not own it.
+  const why = `agy did not list plugin ${name} as installed from ${ref.source}; use the repository URL`;
+  if (!after.some((p) => p.name === name)) return { ok: false, message: why };
+  const cleanup = guard(() => uninstall(name, (list) => list.some((p) => p.name === name)));
+  if (cleanup.ok) return { ok: false, message: `${why}; removed it again` };
+  return {
+    ok: false,
+    message: `${why}; plugin ${name} is still installed and not owned by duplo-ai (removing it failed: ${cleanup.message}); remove it with \`agy plugin uninstall ${name}\``,
+  };
 }
 
 function installFromMarketplace(ref) {

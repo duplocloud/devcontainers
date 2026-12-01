@@ -11,7 +11,9 @@
 //     repos: { [url]: name },                 what `plugin validate` / `install <url>` find
 //     catalog: { [marketplace]: [names] },    marketplace plugins (signed in)
 //     fail: ["plugin install", ...],          argv prefixes that exit 1
-//     wrapLists: true }                       print list JSON in the wrong shape
+//     wrapLists: true,                        print list JSON in the wrong shape
+//     noOrigin: true,                         URL installs keep no .git (origin unknown)
+//     stickyUninstall: true }                 uninstall says "Uninstalled" but keeps it
 // Installed plugins also exist on disk the way agy lays them out:
 // ~/.gemini/config/plugins/<name>/, with .git/config naming the origin for a
 // URL install. MCP servers are not the CLI's business here: the adapter edits
@@ -133,7 +135,7 @@ if (args[0] === '--version') {
     out(`Cloning plugin from ${origin}...`);
     const name = repoName(target);
     if (!name) die(`Error: failed to clone plugin: git clone failed: exit status 128, output: Cloning into '/tmp/plugin-install-1'...`);
-    const replaced = install({ name, source: 'antigravity', origin });
+    const replaced = install({ name, source: 'antigravity', ...(state.noOrigin ? {} : { origin }) });
     out(`  [ok]    ${name}`);
     out(`          Installed to ${path.join(pluginsDir, name)}${replaced ? ' (replaced existing installation)' : ''}`);
   } else if (target && target.includes('@')) {
@@ -148,6 +150,10 @@ if (args[0] === '--version') {
     die(`Error: install target must be a directory or <plugin>@<marketplace>: ${target}`);
   }
 } else if (group === 'plugin' && sub === 'uninstall') {
+  if (state.stickyUninstall) {
+    out(`Uninstalled plugin "${target}"`);
+    process.exit(0);
+  }
   state.plugins = state.plugins.filter((p) => p.name !== target);
   save();
   fs.rmSync(path.join(pluginsDir, target), { recursive: true, force: true });

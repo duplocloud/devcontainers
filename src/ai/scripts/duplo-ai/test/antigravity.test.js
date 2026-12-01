@@ -262,6 +262,25 @@ test('antigravity adapter: installPlugin refuses sources that are not https URLs
   assert.deepEqual(fake.calls(), []);
 });
 
+test('antigravity adapter: a URL install agy does not list under that URL is uninstalled again', (t) => {
+  const fake = fakeAgy(t, { noOrigin: true });
+  const result = antigravity.installPlugin({ agents: ['antigravity'], source: ATLASSIAN });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /did not list plugin atlassian as installed from .*; removed it again/);
+  assert.deepEqual(writes(fake.calls()), [['plugin', 'install', ATLASSIAN], ['plugin', 'uninstall', 'atlassian']]);
+  assert.deepEqual(fake.state().plugins, []);
+});
+
+test('antigravity adapter: when that cleanup fails the message says the plugin is still installed and not owned', (t) => {
+  const fake = fakeAgy(t, { noOrigin: true, stickyUninstall: true });
+  const result = antigravity.installPlugin({ agents: ['antigravity'], source: ATLASSIAN });
+  assert.equal(result.ok, false);
+  assert.notEqual(result.owned, true);
+  assert.match(result.message, /plugin atlassian is still installed .*not owned/);
+  assert.match(result.message, /agy plugin uninstall atlassian/);
+  assert.deepEqual(fake.state().plugins.map((p) => p.name), ['atlassian']);
+});
+
 test('antigravity adapter: installPlugin from a marketplace calls plugin install <name>@<marketplace>', (t) => {
   const fake = fakeAgy(t, { catalog: { [OFFICIAL]: ['firebase'] } });
   const result = antigravity.installPlugin({ agents: ['antigravity'], plugin: 'firebase', marketplace: OFFICIAL });
@@ -570,4 +589,26 @@ test('antigravity adapter: sync reports a marketplace agy cannot add and never o
   assert.match(report.lines.join('\n'), /failed to add marketplace acme\/tools: Antigravity cannot add plugin marketplaces/);
   assert.equal(fs.existsSync(antigravity.stateFile()), false);
   assert.deepEqual(writes(fake.calls()), []);
+});
+
+test('antigravity adapter: sync with includesMcp false installs the plugin and writes its declaration\'s mcp', (t) => {
+  const fake = fakeAgy(t);
+  const fx = syncFixture(t);
+  fx.declare('atlassian', {
+    feature: 'atlassian',
+    plugins: [
+      { agents: ['claude'], plugin: 'atlassian', marketplace: 'anthropics/claude-plugins-official' },
+      { agents: ['antigravity'], source: ATLASSIAN, includesMcp: false },
+    ],
+    mcp: { atlassian: { type: 'http', url: 'https://mcp.atlassian.com/v2/mcp' } },
+  });
+  const report = fx.run();
+  assert.equal(report.failed, 0, report.lines.join('\n'));
+  assert.equal(report.changed, 2, report.lines.join('\n'));
+  assert.deepEqual(fake.state().plugins.map((p) => p.name), ['atlassian']);
+  assert.deepEqual(JSON.parse(fake.mcpText()).mcpServers, { atlassian: { serverUrl: 'https://mcp.atlassian.com/v2/mcp' } });
+  const state = JSON.parse(fs.readFileSync(antigravity.stateFile(), 'utf8'));
+  assert.deepEqual(state.plugins, [{ source: ATLASSIAN }]);
+  assert.deepEqual(Object.keys(state.mcp), ['atlassian']);
+  assert.equal(fx.run().changed, 0);
 });

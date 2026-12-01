@@ -12,7 +12,7 @@ AGY_MARKETPLACES="${MARKETPLACES:-}"
 AGENTS_DIR="/usr/local/share/duplocloud/ai-agents"
 AGY_INSTALLER_URL="https://antigravity.google/cli/install.sh"
 
-# Install any missing packages the Antigravity installer needs.
+# Install any missing packages the Antigravity installer and agy need.
 function ensure_packages() # $@=packages
 {
   local missing=()
@@ -87,7 +87,11 @@ JSON
 install_gemini
 
 if [ "${INSTALL_ANTIGRAVITY}" = "true" ]; then
-  ensure_packages ca-certificates curl tar
+  AGY_PACKAGES=(ca-certificates curl tar)
+  # `agy plugin install <url>` clones the plugin with the system git; add it
+  # only when no git is on PATH (base images often build their own).
+  command -v git > /dev/null 2>&1 || AGY_PACKAGES+=(git)
+  ensure_packages "${AGY_PACKAGES[@]}"
   install_agy
   write_agent_options
 else

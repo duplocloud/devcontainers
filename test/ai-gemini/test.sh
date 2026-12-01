@@ -4,8 +4,7 @@ set -e
 # shellcheck disable=SC1091
 source dev-container-features-test-lib
 
-# gemini (and other CLIs) read stdin, which may be this script: every CLI
-# call below gets < /dev/null so it cannot swallow the remaining checks.
+# Every CLI call gets < /dev/null so no CLI can read from the test's stdin.
 
 check "node installed" node --version
 check "gemini installed" command -v gemini
@@ -14,6 +13,7 @@ check "gemini runs" bash -c 'gemini --version < /dev/null'
 check "agy runs as the remote user" bash -c 'agy --version < /dev/null'
 check "agy runs as root" bash -c 'sudo -n agy --version < /dev/null'
 check "agy is linked into /usr/local/bin" test -L /usr/local/bin/agy
+check "git installed for plugin installs" bash -c 'git --version < /dev/null'
 check "agy link points into the user's ~/.local/bin" bash -c 'readlink /usr/local/bin/agy | grep -q "/.local/bin/agy$"'
 check "agent options written" test -f /usr/local/share/duplocloud/ai-agents/antigravity.json
 check "agent options are empty lists" node -e '

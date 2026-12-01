@@ -1,0 +1,26 @@
+{
+  "with_ai": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "ai": {},
+      "gitlab": {}
+    }
+  },
+  "self_hosted": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "ai": {},
+      "gitlab": {
+        "host": "gitlab.example.com"
+      }
+    }
+  },
+  "ai_disabled": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "gitlab": {
+        "ai": false
+      }
+    }
+  }
+}

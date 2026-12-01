@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MIN_NODE_MAJOR="${MIN_NODE_MAJOR:-18}"
+MIN_NODE_MAJOR="${MIN_NODE_MAJOR:-22}"
 
 echo "Checking Node.js installation..."
 

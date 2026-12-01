@@ -1,0 +1,32 @@
+{
+  "features": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "version": "1.10.3",
+      "resolved": "ghcr.io/devcontainers/features/docker-outside-of-docker@sha256:b499ed838d362615b0681c2eca96525b009ecdbc1f2679351930b10fd3894bcd",
+      "integrity": "sha256:b499ed838d362615b0681c2eca96525b009ecdbc1f2679351930b10fd3894bcd"
+    },
+    "ghcr.io/devcontainers/features/git:1": {
+      "version": "1.3.8",
+      "resolved": "ghcr.io/devcontainers/features/git@sha256:fd75977de13a9979000e0e78baf949adb0ca71d2398995fa22e0a36d7e7e7fe2",
+      "integrity": "sha256:fd75977de13a9979000e0e78baf949adb0ca71d2398995fa22e0a36d7e7e7fe2"
+    },
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "2.1.2",
+      "resolved": "ghcr.io/devcontainers/features/node@sha256:20ac718cc67e7999a9d3fbb8387f1a3a5d53ecbd41fe7c075ebadb8e9b431b17",
+      "integrity": "sha256:20ac718cc67e7999a9d3fbb8387f1a3a5d53ecbd41fe7c075ebadb8e9b431b17"
+    },
+    "ghcr.io/duplocloud/devcontainers/ai:latest": {
+      "version": "1.0.3",
+      "resolved": "ghcr.io/duplocloud/devcontainers/ai@sha256:c5cb77650b6d2ed568f2d85dda54de6dbd5bd654a7174f8ae0538dca3304fcfe",
+      "integrity": "sha256:c5cb77650b6d2ed568f2d85dda54de6dbd5bd654a7174f8ae0538dca3304fcfe"
+    },
+    "ghcr.io/duplocloud/devcontainers/git:1": {
+      "version": "1.1.0",
+      "resolved": "ghcr.io/duplocloud/devcontainers/git@sha256:deda48da601f79e73fd70fc7cd9850f35a7aeaf0566073639720ef7b42ea5c9d",
+      "integrity": "sha256:deda48da601f79e73fd70fc7cd9850f35a7aeaf0566073639720ef7b42ea5c9d",
+      "dependsOn": [
+        "ghcr.io/devcontainers/features/git:1"
+      ]
+    }
+  }
+}

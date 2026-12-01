@@ -28,5 +28,14 @@
         "skills": "tf-module"
       }
     }
+  },
+  "with_version": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "git": {},
+      "github": {
+        "version": "2.100.0"
+      }
+    }
   }
 }

@@ -22,7 +22,7 @@ This will:
 
 ### Configuration Options
 
-**Note:** This feature installs kubectl 1.32 by default (hardcoded to avoid [known upstream bugs](https://github.com/devcontainers/features/issues/1410) with "latest"). The kubectl version cannot be customized due to devcontainer spec limitations with passing options to dependency features.
+**Note:** This feature installs kubectl 1.32 by default (hardcoded to avoid [known upstream bugs](https://github.com/devcontainers/features/issues/1410) with "latest"). The kubectl version cannot be customized due to devcontainer spec limitations with passing options to dependency features. If you need a specific kubectl (keep it within one minor version of your cluster's control plane), add `ghcr.io/devcontainers/features/kubectl-helm-minikube:1` with `"version": "<x.y>"` to your own `devcontainer.json`; including it explicitly overrides the dependency default.
 
 #### JIT Authentication
 
@@ -171,8 +171,9 @@ duploctl update_kubeconfig --interactive --tenant my-tenant
 - Verify your DuploCloud token has appropriate permissions
 - Check tenant access rights
 
-### References
+## Links
 
 - [duploctl update_kubeconfig docs](https://cli.duplocloud.com/Jit/#duplo_resource.jit.DuploJit.update_kubeconfig)
 - [Kubernetes VS Code Extension](https://marketplace.visualstudio.com/items?itemName=ms-kubernetes-tools.vscode-kubernetes-tools)
 - [kubectl-helm-minikube feature](https://github.com/devcontainers/features/tree/main/src/kubectl-helm-minikube)
+- [Kubernetes version skew policy](https://kubernetes.io/releases/version-skew-policy/)

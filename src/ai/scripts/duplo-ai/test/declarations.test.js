@@ -1,0 +1,76 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const { loadDeclarations, loadAgentOptions } = require('../lib/declarations');
+
+function tmpdir(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'duplo-ai-decl-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function write(dir, name, value) {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  fs.writeFileSync(path.join(dir, name), text);
+}
+
+const GOOD = {
+  feature: 'atlassian',
+  plugins: [{ agents: ['claude'], plugin: 'atlassian', marketplace: 'anthropics/claude-plugins-official' }],
+  mcp: { atlassian: { type: 'http', url: 'https://mcp.atlassian.com/v2/mcp' } },
+};
+
+test('loadDeclarations: malformed json reported in errors, others still load', (t) => {
+  const dir = tmpdir(t);
+  write(dir, 'atlassian.json', GOOD);
+  write(dir, 'broken.json', '{ "feature": ');
+  write(dir, 'gitlab.json', { feature: 'gitlab', mcp: { gitlab: { type: 'http', url: 'https://gitlab.com/api/v4/mcp' } } });
+  write(dir, 'README.txt', 'not a declaration');
+
+  const { declarations, errors } = loadDeclarations(dir);
+  assert.deepEqual(declarations.map((d) => d.feature), ['atlassian', 'gitlab']);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /broken\.json/);
+});
+
+test('loadDeclarations: schema violations reported per file', (t) => {
+  const dir = tmpdir(t);
+  write(dir, 'a.json', { plugins: [] });
+  write(dir, 'b.json', { feature: 'b', plugins: [{ agents: ['claude'], plugin: 'x' }] });
+  write(dir, 'c.json', { feature: 'c', plugins: [{ agents: ['nobody'], source: 'https://example.com/p' }] });
+  write(dir, 'd.json', { feature: 'd', mcp: { s: { type: 'sse', url: 'https://example.com' } } });
+  write(dir, 'e.json', { feature: 'e', mcp: { s: { type: 'stdio', command: 'x', env: { A: 1 } } } });
+  write(dir, 'f.json', [1, 2]);
+  write(dir, 'ok.json', {
+    feature: 'ok',
+    mcp: { s: { type: 'stdio', command: 'npx', args: ['-y', 'server'], env: { TOKEN: '${MCP_TOKEN}' } } },
+  });
+
+  const { declarations, errors } = loadDeclarations(dir);
+  assert.deepEqual(declarations.map((d) => d.feature), ['ok']);
+  assert.deepEqual(errors.map((e) => path.basename(e.split(':')[0])), ['a.json', 'b.json', 'c.json', 'd.json', 'e.json', 'f.json']);
+});
+
+test('loadDeclarations: missing directory yields nothing and no errors', () => {
+  const result = loadDeclarations(path.join(os.tmpdir(), 'duplo-ai-does-not-exist'));
+  assert.deepEqual(result, { declarations: [], errors: [] });
+});
+
+test('loadAgentOptions: missing file is empty options; bad entries are errors', (t) => {
+  const dir = tmpdir(t);
+  assert.deepEqual(loadAgentOptions(path.join(dir, 'none.json')), {
+    options: { plugins: [], marketplaces: [] },
+    errors: [],
+  });
+
+  write(dir, 'claude.json', { plugins: ['good@market', 'no-marketplace'], marketplaces: ['acme/tools'] });
+  const { options, errors } = loadAgentOptions(path.join(dir, 'claude.json'));
+  assert.deepEqual(options, { plugins: ['good@market'], marketplaces: ['acme/tools'] });
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /no-marketplace/);
+});

@@ -13,7 +13,10 @@ source dev-container-features-test-lib
 # Feature-specific tests
 check "gk command is executable" test -x /usr/local/bin/gk
 check "gk command in PATH" bash -lc "command -v gk"
-check "gk command works" bash -lc "gk --version"
+check "gk command works" bash -lc "gk --version </dev/null"
+
+# `gk --version` is passed through to git, so read the installer version from `gk version`
+check "gk newer than old pin" bash -c "v=\$(gk version </dev/null 2>&1 | grep -E 'CLI Installer' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1); [ \"\$(printf '%s\n' 3.1.77 \"\$v\" | sort -V | head -1)\" = 3.1.77 ]"
 
 # Verify git feature dependency is satisfied
 check "git is installed" bash -lc "command -v git"

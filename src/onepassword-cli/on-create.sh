@@ -7,6 +7,17 @@ echo "Configuring 1Password CLI..."
 USER_HOME="${_REMOTE_USER_HOME:-$HOME}"
 USER_NAME="${_REMOTE_USER:-$(whoami)}"
 
+# Load feature configuration; exit early when disabled, before any rc files are touched
+if [ -f /usr/local/etc/onepassword-feature.conf ]; then
+  source /usr/local/etc/onepassword-feature.conf
+fi
+
+# Check if feature is enabled
+if [ "${OP_ENABLED:-true}" = "false" ]; then
+    echo "1Password CLI feature is disabled, skipping configuration."
+    exit 0
+fi
+
 # Target every installed shell's interactive rc file, not just the login shell's. Images often
 # install zsh as the terminal default without changing the user's login shell, so targeting a single
 # shell leaves the actually-used shell unconfigured. The lines we persist (exports + a source line)
@@ -26,17 +37,6 @@ persist_line() {
     grep -q "$pattern" "$rc" 2>/dev/null || { echo "$line" >> "$rc"; echo "Persisted to $rc: $line"; }
   done
 }
-
-# Load feature configuration
-if [ -f /usr/local/etc/onepassword-feature.conf ]; then
-  source /usr/local/etc/onepassword-feature.conf
-fi
-
-# Check if feature is enabled
-if [ "${OP_ENABLED:-true}" = "false" ]; then
-    echo "1Password CLI feature is disabled, skipping configuration."
-    exit 0
-fi
 
 # Ensure .ssh directory exists with proper permissions
 mkdir -p "${USER_HOME}/.ssh"

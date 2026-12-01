@@ -14,6 +14,7 @@ check "enabled persisted false" grep -q '^OP_ENABLED="false"$' /usr/local/etc/on
 
 check "on-create exits safely when disabled" bash -lc "_REMOTE_USER_HOME=/tmp/onepassword-home bash /usr/local/share/onepassword-on-create.sh"
 check ".ssh not created when disabled" test ! -d /tmp/onepassword-home/.ssh
+check "rc files untouched when disabled" test ! -e /tmp/onepassword-home/.bashrc
 check "post-start exits safely when disabled" bash -lc "bash /usr/local/share/onepassword-post-start.sh"
 
 reportResults

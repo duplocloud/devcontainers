@@ -1,63 +1,36 @@
 #!/usr/bin/env bash
 set -e
 
-echo "Installing AI base dependencies..."
-echo "================================================"
+FEATURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DUPLO_AI_SRC="${FEATURE_DIR}/scripts/duplo-ai"
+SHARE_DIR="/usr/local/share/duplocloud"
 
-# Get the directory where this script lives
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-echo "Feature directory: ${SCRIPT_DIR}"
+echo "Installing AI base (Node.js and duplo-ai)..."
 
-# Install Node.js if not already present
-echo ""
-echo "Step 1: Installing Node.js..."
-bash "${SCRIPT_DIR}/scripts/install-nodejs.sh"
-echo "✓ Node.js installation complete"
+# Node.js >= 22, reusing an existing install when it is new enough
+bash "${FEATURE_DIR}/scripts/install-nodejs.sh"
 
-# Copy duplo-skills package to a temp location for npm install
-echo ""
-echo "Step 2: Preparing duplo-skills package..."
-DUPLO_SKILLS_DIR="${SCRIPT_DIR}/scripts/duplo-skills"
-TEMP_INSTALL_DIR="/tmp/duplo-skills-install"
-echo "Source: ${DUPLO_SKILLS_DIR}"
-echo "Temp location: ${TEMP_INSTALL_DIR}"
+# Install duplo-ai globally from a packed tarball, so the global install is a
+# real copy rather than a symlink into a temp dir that gets deleted.
+function install_duplo_ai() {
+  local work_dir
+  local tarball
+  work_dir="$(mktemp -d)"
+  cp -r "${DUPLO_AI_SRC}/." "${work_dir}/"
+  tarball="$(cd "${work_dir}" && npm pack --silent)"
+  npm install -g "${work_dir}/${tarball}"
+  rm -rf "${work_dir}"
+}
 
-rm -rf "${TEMP_INSTALL_DIR}"
-mkdir -p "${TEMP_INSTALL_DIR}"
-cp -r "${DUPLO_SKILLS_DIR}"/* "${TEMP_INSTALL_DIR}/"
-echo "✓ Package copied to temp location"
+install_duplo_ai
 
-# Install duplo-skills globally as root from a packed tarball (avoids global symlinks to /tmp)
-echo ""
-echo "Step 3: Installing duplo-skills globally..."
-cd "${TEMP_INSTALL_DIR}"
-TARBALL="$(npm pack --silent)"
-echo "Created tarball: ${TARBALL}"
-echo "Installing globally with npm..."
-npm install -g "${TARBALL}"
-rm -f "${TARBALL}"
-echo "✓ Global installation complete"
+# Tool features drop declarations in ai.d and agent features drop their
+# options in ai-agents. duplo-ai reads both as the remote user at create time.
+install -d -m 755 "${SHARE_DIR}" "${SHARE_DIR}/ai.d" "${SHARE_DIR}/ai-agents"
 
-# Cleanup
-echo ""
-echo "Step 4: Cleaning up temporary files..."
-rm -rf "${TEMP_INSTALL_DIR}"
-echo "✓ Cleanup complete"
-
-# Verify installation
-echo ""
-echo "Step 5: Verifying installation..."
-if command -v duplo-skills &> /dev/null; then
-  echo "✓ duplo-skills command found in PATH"
-  DUPLO_SKILLS_VERSION=$(duplo-skills --version 2>&1 || echo "unknown")
-  echo "Version: ${DUPLO_SKILLS_VERSION}"
-  echo "Location: $(which duplo-skills)"
-else
-  echo "⚠ WARNING: duplo-skills installation could not be verified"
-  echo "Command not found in PATH"
+if ! command -v duplo-ai > /dev/null 2>&1; then
+  echo "ERROR: duplo-ai is not on PATH after install" >&2
+  exit 1
 fi
-
-echo ""
-echo "================================================"
-echo "✓ AI base dependencies installed successfully!"
-echo "================================================"
+echo "duplo-ai $(duplo-ai --version) installed at $(command -v duplo-ai)"
+echo "AI base installed."

@@ -1,73 +1,121 @@
-## AI Base Feature
+## What it does
 
-This feature provides the foundation for all AI CLI tools in DuploCloud devcontainers. It handles Node.js installation and provides the `duplo-skills` CLI for downloading skills from the [duplocloud/ai-ops](https://github.com/duplocloud/ai-ops) repository.
+The `ai` feature is the base for the agent features (`ai-claude`, `ai-codex`, `ai-antigravity`). It installs:
 
-### What's Included
+- **Node.js 22 or newer.** An existing Node of 22+ is reused (for example from the [devcontainers node feature](https://github.com/devcontainers/features/tree/main/src/node)). Otherwise it installs the LTS through nvm when present, or from NodeSource with apt.
+- **`duplo-ai`**, a small Node CLI (built-ins only) that installs the plugins and MCP servers other features declare into each AI agent, and removes the ones it installed when they are no longer declared.
 
-- **Node.js Installation**: Automatically checks for and installs Node.js if not present
-  - First tries to use nvm if available
-  - Falls back to apt package manager (NodeSource LTS repository)
-  - Uses robust version detection with multiple fallback methods
-  - Handles PATH refresh after installation
-  - Minimum required version: Node.js 18+
-  - Compatible with [stu-bell/devcontainer-features/node](https://github.com/stu-bell/devcontainer-features/tree/main/src/node)
-  
-- **duplo-skills CLI**: Global command for downloading AI skills
-  - Downloads `.skill` archive files from GitHub releases
-  - Automatically extracts skill contents into target directory using `adm-zip` library
-  - Verifies SHA256 checksums automatically
-  - Supports version pinning via `DUPLO_SKILLS_VERSION`
+It also creates two directories, both mode 755:
 
-### Usage
+- `/usr/local/share/duplocloud/ai.d/`: one declaration per tool feature
+- `/usr/local/share/duplocloud/ai-agents/`: one options file per agent feature
 
-This feature is typically used as a dependency for AI provider features (claude, gemini, codex). You don't need to use it directly unless you want to download skills manually.
+You rarely add `ai` yourself. The agent features depend on `ghcr.io/duplocloud/devcontainers/ai:2`.
 
-### Manual Skill Installation
+## How it fits together
 
-```bash
-# Download a skill to any directory
-duplo-skills --dir ~/.claude/skills --skill tf-module
+1. A tool feature (for example `atlassian`) with its `ai` option on writes `ai.d/<feature-id>.json` at build time. Tool features never depend on an agent; with no agent installed the file is simply unused.
+2. An agent feature writes its `plugins` and `marketplaces` options to `ai-agents/<agent>.json` at build time.
+3. At container creation the agent feature runs `duplo-ai sync <agent>` as the remote user. Failures are printed per entry and never fail container creation.
 
-# Pin to a specific version
-DUPLO_SKILLS_VERSION=v0.0.2 duplo-skills --dir ~/.gemini/skills --skill api-design
+Agents are named `claude`, `codex` and `antigravity`.
+
+## Declarations
+
+`ai.d/<feature-id>.json`:
+
+```json
+{
+  "feature": "atlassian",
+  "plugins": [
+    { "agents": ["claude"], "plugin": "atlassian", "marketplace": "anthropics/claude-plugins-official" },
+    { "agents": ["antigravity"], "source": "https://github.com/atlassian/atlassian-mcp-server" }
+  ],
+  "mcp": {
+    "atlassian": { "type": "http", "url": "https://mcp.atlassian.com/v2/mcp" }
+  }
+}
 ```
 
-### Authentication
+- `plugins[]` (optional). Each entry lists the `agents` it applies to, and either:
+  - `plugin` plus `marketplace`: a plugin from a marketplace. `marketplace` is a source (`owner/repo` or a git URL); `duplo-ai` adds the marketplace before installing the plugin.
+  - `source`: a plugin repo URL installed directly.
+- `mcp` (optional) maps a server name to either:
+  - `{ "type": "http", "url": "...", "headers": { "Name": "value" } }`
+  - `{ "type": "stdio", "command": "...", "args": ["..."], "env": { "NAME": "value" } }`
 
-The `duplo-skills` CLI supports GitHub token authentication to avoid API rate limits:
+**Rule, per agent:** when any `plugins[]` entry lists the agent, that plugin is installed and the declaration's `mcp` is *not* registered for that agent (the plugin carries it). Otherwise every `mcp` server is registered.
 
-- **Authenticated requests**: If `GITHUB_TOKEN` or `GH_TOKEN` is set, the CLI uses it for GitHub API calls
-- **Unauthenticated fallback**: If no token is provided, the CLI falls back to unauthenticated requests
-- **Rate limits**: GitHub allows 60 requests/hour for unauthenticated requests, 5000/hour for authenticated
-- **CI/CD environments**: GitHub Actions automatically provides `GITHUB_TOKEN` in the workflow environment
+A file that is not valid JSON or does not match the schema is reported and skipped; the other files still apply.
 
-```bash
-# With authentication (recommended for CI/CD)
-GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }} duplo-skills --dir ~/.claude/skills --skill tf-module
+### Secrets
 
-# Without authentication (may hit rate limits)
-duplo-skills --dir ~/.claude/skills --skill tf-module
+A header or `env` value may *reference* an environment variable, never contain a secret:
+
+```json
+"github": {
+  "type": "http",
+  "url": "https://api.githubcopilot.com/mcp/",
+  "headers": { "Authorization": "Bearer ${MCP_GITHUB_TOKEN}" }
+}
 ```
 
-### Available Skills
+`duplo-ai` never writes a resolved value. When an agent's config cannot expand `${VAR}` itself, that server is skipped for that agent with a message. Use variable names that do not look like credentials (`MCP_GITHUB_TOKEN`, not `GITHUB_TOKEN` or `GH_TOKEN`).
 
-Skills are published in the [duplocloud/ai-ops releases](https://github.com/duplocloud/ai-ops/releases). Each release contains `.skill` archive files (ZIP format) with corresponding checksums. The archives contain the skill directory structure and are automatically extracted during installation.
+## Agent options
 
-### Skill Archive Format
+`ai-agents/<agent>.json`, written by the agent feature:
 
-Skills are packaged as `.skill` files using the following structure:
-- Each `.skill` file is a ZIP archive containing a folder named after the skill
-- Inside the folder is a `SKILL.md` file and any supporting files
-- The publish workflow creates these archives from the `skills/` directory in [duplocloud/ai-ops](https://github.com/duplocloud/ai-ops)
-- Example: `tf-module.skill` contains `tf-module/SKILL.md`
+```json
+{
+  "plugins": ["review@acme-tools"],
+  "marketplaces": ["acme/claude-tools"]
+}
+```
 
-### Environment Variables
+`plugins` are `name@marketplace`; `marketplaces` are sources (`owner/repo` or a git URL).
 
-- `DUPLO_SKILLS_VERSION` - Specify which release version to download from (default: "latest")
-- `GITHUB_TOKEN` - GitHub personal access token for authenticated API requests (optional, helps avoid rate limits)
-- `GH_TOKEN` - Alternative GitHub token variable (optional)
+## Ownership and pruning
 
-## References
+Each agent has a state file next to its config dir (for example `${CLAUDE_CONFIG_DIR:-~/.claude}/duplocloud-ai-state.json`) listing what `duplo-ai` installed. On every sync:
 
-- [duplocloud/ai-ops Repository](https://github.com/duplocloud/ai-ops)
-- [Agent Skills Standard](https://agentskills.io/)
+- Anything the agent already has (added by hand, or from a repo's `.mcp.json`) is left alone, never recorded as owned and never removed, even when a declaration uses the same name.
+- Entries `duplo-ai` installed that are no longer declared (feature removed, `ai: false`) are removed.
+- Only successful operations are recorded. A failed install is retried on the next sync.
+- A missing state file means `duplo-ai` owns nothing. A corrupt one is reported and treated the same way.
+
+Entries are matched by identifier: the source for marketplaces, the server name for MCP, and for plugins `name@marketplace` (marketplace exactly as declared) or the source URL for `source` plugins.
+
+## Commands
+
+```bash
+# Sync every agent whose CLI is available (prints "no agents available" and exits 0 when none is)
+duplo-ai sync
+
+# Sync specific agents
+duplo-ai sync claude codex
+
+# Show declarations, invalid files and agents
+duplo-ai list
+
+duplo-ai --version
+duplo-ai --help
+```
+
+Exit status is 0 when nothing failed, 1 when an entry failed, and 2 for usage errors such as an unknown agent. `DUPLO_AI_ROOT` overrides `/usr/local/share/duplocloud`, which is handy for trying declarations out:
+
+```bash
+mkdir -p /tmp/ai/ai.d
+cp my-feature.json /tmp/ai/ai.d/
+DUPLO_AI_ROOT=/tmp/ai duplo-ai list
+```
+
+## Development
+
+`duplo-ai` lives in `src/ai/scripts/duplo-ai` and has no npm dependencies. Run its tests with:
+
+```bash
+node --test 'src/ai/scripts/duplo-ai/test/*.test.js'
+```
+
+Version 2.0.0 removed the `duplo-skills` CLI: skills from `duplocloud/ai-ops` are replaced by plugins.

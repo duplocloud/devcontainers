@@ -15,10 +15,10 @@
       "resolved": "ghcr.io/devcontainers/features/node@sha256:20ac718cc67e7999a9d3fbb8387f1a3a5d53ecbd41fe7c075ebadb8e9b431b17",
       "integrity": "sha256:20ac718cc67e7999a9d3fbb8387f1a3a5d53ecbd41fe7c075ebadb8e9b431b17"
     },
-    "ghcr.io/duplocloud/devcontainers/ai:latest": {
-      "version": "1.0.3",
-      "resolved": "ghcr.io/duplocloud/devcontainers/ai@sha256:c5cb77650b6d2ed568f2d85dda54de6dbd5bd654a7174f8ae0538dca3304fcfe",
-      "integrity": "sha256:c5cb77650b6d2ed568f2d85dda54de6dbd5bd654a7174f8ae0538dca3304fcfe"
+    "ghcr.io/duplocloud/devcontainers/ai:2": {
+      "version": "2.0.0",
+      "resolved": "ghcr.io/duplocloud/devcontainers/ai@sha256:e9b6a2d089159b4a6057d2b1b5b21b19b778a67811a90b046214bebf1c234e40",
+      "integrity": "sha256:e9b6a2d089159b4a6057d2b1b5b21b19b778a67811a90b046214bebf1c234e40"
     },
     "ghcr.io/duplocloud/devcontainers/git:1": {
       "version": "1.1.0",

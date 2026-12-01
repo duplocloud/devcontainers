@@ -1,22 +1,63 @@
 'use strict';
 
 // The per-agent state file: what duplo-ai itself installed, so a later sync
-// can prune it. Shape on disk: { version: 1, marketplaces, plugins, mcp },
-// each an array of identifiers (see lib/plan.js).
+// can prune it or re-apply a changed MCP server. On disk:
+//
+//   {
+//     "version": 1,
+//     "marketplaces": ["anthropics/claude-plugins-official"],
+//     "plugins": [
+//       { "plugin": "atlassian", "marketplace": "anthropics/claude-plugins-official" },
+//       { "source": "https://github.com/atlassian/atlassian-mcp-server" }
+//     ],
+//     "mcp": { "github": "<sha256 of the declared server>" }
+//   }
+//
+// It holds identifiers and fingerprints only, never server config or values.
 
 const fs = require('node:fs');
 const path = require('node:path');
 
-const KEYS = ['marketplaces', 'plugins', 'mcp'];
+const { pluginId, pluginKey } = require('./plan');
 
 function emptyState() {
-  return { marketplaces: [], plugins: [], mcp: [] };
+  return { marketplaces: [], plugins: [], mcp: {} };
+}
+
+function isNonEmptyString(v) {
+  return typeof v === 'string' && v.length > 0;
+}
+
+function isPluginKey(k) {
+  if (k === null || typeof k !== 'object' || Array.isArray(k)) return false;
+  if (k.source !== undefined) return isNonEmptyString(k.source) && k.plugin === undefined && k.marketplace === undefined;
+  return isNonEmptyString(k.plugin) && isNonEmptyString(k.marketplace);
 }
 
 function isValid(raw) {
-  return raw !== null && typeof raw === 'object' && !Array.isArray(raw)
-    && KEYS.every((k) => raw[k] === undefined
-      || (Array.isArray(raw[k]) && raw[k].every((v) => typeof v === 'string')));
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  if (raw.version !== 1) return false;
+  if (raw.marketplaces !== undefined
+    && !(Array.isArray(raw.marketplaces) && raw.marketplaces.every(isNonEmptyString))) return false;
+  if (raw.plugins !== undefined && !(Array.isArray(raw.plugins) && raw.plugins.every(isPluginKey))) return false;
+  if (raw.mcp !== undefined) {
+    if (raw.mcp === null || typeof raw.mcp !== 'object' || Array.isArray(raw.mcp)) return false;
+    if (!Object.values(raw.mcp).every(isNonEmptyString)) return false;
+  }
+  return true;
+}
+
+// Canonical form: unique, sorted, plugin keys reduced to their fields.
+function normalize(state) {
+  const plugins = new Map();
+  for (const key of state.plugins || []) plugins.set(pluginId(key), pluginKey(key));
+  const mcp = state.mcp || {};
+  return {
+    version: 1,
+    marketplaces: [...new Set(state.marketplaces || [])].sort(),
+    plugins: [...plugins.keys()].sort().map((id) => plugins.get(id)),
+    mcp: Object.fromEntries(Object.keys(mcp).sort().map((name) => [name, mcp[name]])),
+  };
 }
 
 // readState(file) -> { state, warning }
@@ -33,21 +74,18 @@ function readState(file) {
   let raw;
   try {
     raw = JSON.parse(text);
-  } catch (err) {
+  } catch {
     raw = undefined;
   }
   if (!isValid(raw)) {
     return { state: emptyState(), warning: `state file ${file} is corrupt; treating it as owning nothing` };
   }
-  const state = emptyState();
-  for (const k of KEYS) state[k] = [...new Set(raw[k] || [])];
-  return { state, warning: null };
+  const { marketplaces, plugins, mcp } = normalize(raw);
+  return { state: { marketplaces, plugins, mcp }, warning: null };
 }
 
 function serialize(state) {
-  const out = { version: 1 };
-  for (const k of KEYS) out[k] = [...new Set(state[k] || [])].sort();
-  return `${JSON.stringify(out, null, 2)}\n`;
+  return `${JSON.stringify(normalize(state), null, 2)}\n`;
 }
 
 // writeState(file, state): creates parent dirs and replaces the file

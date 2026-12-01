@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { desiredFor, diff, pluginId, parsePluginId } = require('../lib/plan');
+const { desiredFor, diff, pluginId, mcpFingerprint } = require('../lib/plan');
 
 const OFFICIAL = 'anthropics/claude-plugins-official';
 const ATLASSIAN_REPO = 'https://github.com/atlassian/atlassian-mcp-server';
@@ -20,7 +20,15 @@ const atlassian = {
 
 const NO_OPTIONS = { plugins: [], marketplaces: [] };
 
-function empty() {
+function emptyState() {
+  return { marketplaces: [], plugins: [], mcp: {} };
+}
+
+function emptyOwned() {
+  return { marketplaces: [], plugins: [], mcp: [] };
+}
+
+function emptyExisting() {
   return { marketplaces: [], plugins: [], mcp: [] };
 }
 
@@ -65,43 +73,64 @@ test('diff: existing user entry with same name is neither added nor owned', () =
     mcp: { github: { type: 'http', url: 'https://api.githubcopilot.com/mcp/' } },
   };
   const existing = { marketplaces: [OFFICIAL], plugins: [`atlassian@${OFFICIAL}`], mcp: ['github'] };
-  const { add, remove } = diff(desired, empty(), existing);
+  const { add, remove } = diff(desired, emptyState(), existing);
   assert.deepEqual(add, { marketplaces: [], plugins: [], mcp: {} });
-  assert.deepEqual(remove, empty());
+  assert.deepEqual(remove, emptyOwned());
 });
 
 test('diff: owned entry no longer desired is removed; unowned never removed', () => {
   const desired = { marketplaces: [], plugins: [], mcp: {} };
-  const state = { marketplaces: ['old/market'], plugins: ['old@market'], mcp: ['old'] };
+  const state = {
+    marketplaces: ['old/market'],
+    plugins: [{ plugin: 'old', marketplace: 'market' }, { source: 'https://example.com/old.git' }],
+    mcp: { old: mcpFingerprint({ type: 'http', url: 'https://old.example' }) },
+  };
   const existing = {
     marketplaces: ['old/market', 'user/market'],
-    plugins: ['old@market', 'mine@market'],
+    plugins: ['old@market', 'https://example.com/old.git', 'mine@market'],
     mcp: ['old', 'user'],
   };
   const { add, remove } = diff(desired, state, existing);
   assert.deepEqual(add, { marketplaces: [], plugins: [], mcp: {} });
-  assert.deepEqual(remove, state);
+  assert.deepEqual(remove, {
+    marketplaces: ['old/market'],
+    plugins: [
+      { id: 'old@market', plugin: 'old', marketplace: 'market' },
+      { id: 'https://example.com/old.git', source: 'https://example.com/old.git' },
+    ],
+    mcp: ['old'],
+  });
 });
 
 test('diff: owned entry still desired but gone from the agent is added again', () => {
-  const desired = { marketplaces: [], plugins: [], mcp: { gitlab: { type: 'http', url: 'https://gitlab.com/api/v4/mcp' } } };
-  const state = { marketplaces: [], plugins: [], mcp: ['gitlab'] };
-  const { add, remove } = diff(desired, state, empty());
+  const server = { type: 'http', url: 'https://gitlab.com/api/v4/mcp' };
+  const desired = { marketplaces: [], plugins: [], mcp: { gitlab: server } };
+  const state = { marketplaces: [], plugins: [], mcp: { gitlab: mcpFingerprint(server) } };
+  const { add, remove } = diff(desired, state, emptyExisting());
   assert.deepEqual(Object.keys(add.mcp), ['gitlab']);
-  assert.deepEqual(remove, empty());
+  assert.deepEqual(remove, emptyOwned());
 });
 
-test('parsePluginId: round-trips marketplace plugins and source urls', () => {
-  const cases = [
-    { plugin: 'atlassian', marketplace: OFFICIAL },
-    { plugin: 'atlassian', marketplace: 'claude-plugins-official' },
-    { plugin: 'x', marketplace: 'https://gitlab.com/acme/market.git' },
-    { plugin: 'x', marketplace: 'git@github.com:acme/market.git' },
-    { source: ATLASSIAN_REPO },
-    { source: 'git@github.com:acme/plugin.git' },
-  ];
-  for (const ref of cases) {
-    const id = pluginId(ref);
-    assert.deepEqual(parsePluginId(id), { id, ...ref }, id);
-  }
+test('diff: owned mcp with changed config is removed and added; unowned same-name entry untouched', () => {
+  const before = { type: 'http', url: 'https://a.example/api/v4/mcp' };
+  const after = { type: 'http', url: 'https://b.example/api/v4/mcp' };
+  const desired = { marketplaces: [], plugins: [], mcp: { gitlab: after, user: after } };
+  const state = { marketplaces: [], plugins: [], mcp: { gitlab: mcpFingerprint(before) } };
+  const existing = { marketplaces: [], plugins: [], mcp: ['gitlab', 'user'] };
+  const { add, remove } = diff(desired, state, existing);
+  assert.deepEqual(add.mcp, { gitlab: after });
+  assert.deepEqual(remove.mcp, ['gitlab']);
+
+  const same = diff(desired, { ...state, mcp: { gitlab: mcpFingerprint(after) } }, existing);
+  assert.deepEqual(same.add.mcp, {});
+  assert.deepEqual(same.remove.mcp, []);
+});
+
+test('mcpFingerprint: ignores key order, sees args and env changes', () => {
+  const a = { type: 'stdio', command: 'srv', args: ['-x'], env: { A: '1', B: '2' } };
+  const b = { env: { B: '2', A: '1' }, args: ['-x'], command: 'srv', type: 'stdio' };
+  assert.equal(mcpFingerprint(a), mcpFingerprint(b));
+  assert.notEqual(mcpFingerprint(a), mcpFingerprint({ ...a, args: ['-y'] }));
+  assert.notEqual(mcpFingerprint(a), mcpFingerprint({ ...a, env: { A: '1', B: '3' } }));
+  assert.match(mcpFingerprint(a), /^[0-9a-f]{64}$/);
 });

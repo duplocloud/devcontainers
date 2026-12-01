@@ -3,29 +3,46 @@
 // Pure planning: what an agent should have (desiredFor) and what to change
 // given what duplo-ai owns (state) and what the agent already has (existing).
 //
-// Identifiers. State and Existing hold plain strings:
+// Identifiers used to compare entries (and in Existing, which adapters report
+// as plain strings):
 //   marketplaces  the source string, e.g. "anthropics/claude-plugins-official"
-//   plugins       "<plugin>@<marketplace>" for marketplace refs, exactly as
-//                 written in the ref (the marketplace may be a source or a
+//   plugins       pluginId(ref): "<plugin>@<marketplace>" for marketplace refs,
+//                 the marketplace exactly as written in the ref (a source or a
 //                 name), or the source URL for { source } refs
 //   mcp           the server name
-// Adapters must report Existing with the same identifiers. When an agent
-// knows an entry under more than one identifier (a marketplace by name and by
-// source, say), the adapter may list every alias.
+// When an agent knows an entry under more than one identifier (a marketplace
+// by name and by source, say), the adapter may list every alias in existing().
+//
+// State (what duplo-ai installed; see lib/state.js):
+//   { marketplaces: string[],
+//     plugins: Array<{ plugin, marketplace } | { source }>,
+//     mcp: { [name]: fingerprint } }   fingerprint = mcpFingerprint(server)
 
-const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-// scp-like git source, e.g. git@github.com:owner/repo.git (but not name@https://...)
-const SCP = /^[^@\s/:]+@[^@\s/:]+:(?!\/\/)/;
+const crypto = require('node:crypto');
 
 function pluginId(ref) {
   return ref.source !== undefined ? ref.source : `${ref.plugin}@${ref.marketplace}`;
 }
 
-// Inverse of pluginId: { id, plugin, marketplace } or { id, source }.
-function parsePluginId(id) {
-  const at = id.indexOf('@');
-  if (at <= 0 || SCHEME.test(id) || SCP.test(id)) return { id, source: id };
-  return { id, plugin: id.slice(0, at), marketplace: id.slice(at + 1) };
+// The part of a PluginRef that state keeps.
+function pluginKey(ref) {
+  return ref.source !== undefined
+    ? { source: ref.source }
+    : { plugin: ref.plugin, marketplace: ref.marketplace };
+}
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map((k) => [k, canonical(value[k])]));
+  }
+  return value;
+}
+
+// sha256 of the declared server as canonical JSON. Declared servers only ever
+// hold ${VAR} references, never secret values, so this is safe to store.
+function mcpFingerprint(server) {
+  return crypto.createHash('sha256').update(JSON.stringify(canonical(server))).digest('hex');
 }
 
 // desiredFor(agent, declarations, agentOptions) -> Desired
@@ -66,33 +83,46 @@ function setOf(list) {
 }
 
 // diff(desired, state, existing) -> { add: Desired, remove: Owned }
-// add: desired entries the agent does not have yet (never anything in existing).
-// remove: entries duplo-ai owns that are no longer desired (never anything
-// outside state).
+//   Owned = { marketplaces: string[],
+//             plugins: Array<{ id, plugin, marketplace } | { id, source }>,
+//             mcp: string[] }
+// add: desired entries the agent does not have yet. Never anything in
+// existing, except an owned mcp server whose declared config changed: that
+// one is in both remove.mcp and add.mcp (remove first, then add).
+// remove: entries duplo-ai owns that are no longer desired. Never anything
+// outside state.
 function diff(desired, state, existing) {
   const have = {
     marketplaces: setOf(existing && existing.marketplaces),
     plugins: setOf(existing && existing.plugins),
     mcp: setOf(existing && existing.mcp),
   };
-  const want = {
-    marketplaces: setOf(desired.marketplaces),
-    plugins: setOf(desired.plugins.map(pluginId)),
-    mcp: setOf(Object.keys(desired.mcp)),
-  };
   const owned = state || {};
+  const ownedMcp = owned.mcp || {};
+  const wantMarketplaces = setOf(desired.marketplaces);
+  const wantPlugins = setOf(desired.plugins.map(pluginId));
+
+  const changed = Object.keys(desired.mcp).filter((name) => have.mcp.has(name)
+    && Object.prototype.hasOwnProperty.call(ownedMcp, name)
+    && ownedMcp[name] !== mcpFingerprint(desired.mcp[name]));
 
   const add = {
     marketplaces: desired.marketplaces.filter((src) => !have.marketplaces.has(src)),
     plugins: desired.plugins.filter((ref) => !have.plugins.has(pluginId(ref))),
-    mcp: Object.fromEntries(Object.entries(desired.mcp).filter(([name]) => !have.mcp.has(name))),
+    mcp: Object.fromEntries(Object.entries(desired.mcp)
+      .filter(([name]) => !have.mcp.has(name) || changed.includes(name))),
   };
   const remove = {
-    marketplaces: (owned.marketplaces || []).filter((src) => !want.marketplaces.has(src)),
-    plugins: (owned.plugins || []).filter((id) => !want.plugins.has(id)),
-    mcp: (owned.mcp || []).filter((name) => !want.mcp.has(name)),
+    marketplaces: (owned.marketplaces || []).filter((src) => !wantMarketplaces.has(src)),
+    plugins: (owned.plugins || [])
+      .filter((key) => !wantPlugins.has(pluginId(key)))
+      .map((key) => ({ id: pluginId(key), ...key })),
+    mcp: [
+      ...Object.keys(ownedMcp).filter((name) => !Object.prototype.hasOwnProperty.call(desired.mcp, name)),
+      ...changed,
+    ],
   };
   return { add, remove };
 }
 
-module.exports = { desiredFor, diff, pluginId, parsePluginId };
+module.exports = { desiredFor, diff, pluginId, pluginKey, mcpFingerprint };

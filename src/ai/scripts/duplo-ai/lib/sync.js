@@ -7,13 +7,20 @@
 // as a failure. Only successful operations change the state file.
 
 const { loadDeclarations, loadAgentOptions } = require('./declarations');
-const { desiredFor, diff, pluginId, parsePluginId } = require('./plan');
+const { desiredFor, diff, pluginId, pluginKey, mcpFingerprint } = require('./plan');
 const { readState, writeState, sameState } = require('./state');
 
-// True when any header or stdio env value holds a ${VAR} reference.
+function strings(value) {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(strings);
+  if (value !== null && typeof value === 'object') return Object.values(value).flatMap(strings);
+  return [];
+}
+
+// True when any string in the server (url, command, args, headers, env)
+// holds a ${VAR} reference.
 function referencesEnv(server) {
-  const values = [...Object.values(server.headers || {}), ...Object.values(server.env || {})];
-  return values.some((v) => v.includes('${'));
+  return strings(server).some((v) => v.includes('${'));
 }
 
 function attempt(fn) {
@@ -26,6 +33,10 @@ function attempt(fn) {
   }
 }
 
+const ADD = { done: 'added', todo: 'add' };
+const INSTALL = { done: 'installed', todo: 'install' };
+const REMOVE = { done: 'removed', todo: 'remove' };
+
 function sync(agent, { adapter, declDir, agentOptionsFile }) {
   const report = { changed: 0, failed: 0, lines: [] };
   const say = (line) => report.lines.push(`${agent}: ${line}`);
@@ -36,7 +47,8 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
 
   const { declarations, errors } = loadDeclarations(declDir);
   const loaded = loadAgentOptions(agentOptionsFile);
-  for (const error of [...errors, ...loaded.errors]) fail(`invalid ${error}`);
+  const loadErrors = [...errors, ...loaded.errors];
+  for (const error of loadErrors) fail(`invalid ${error}`);
 
   const desired = desiredFor(agent, declarations, loaded.options);
   if (!adapter.expandsEnv) {
@@ -71,8 +83,8 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
   const { add, remove } = diff(desired, state, existing);
   const owned = {
     marketplaces: new Set(state.marketplaces),
-    plugins: new Set(state.plugins),
-    mcp: new Set(state.mcp),
+    plugins: new Map(state.plugins.map((key) => [pluginId(key), key])),
+    mcp: { ...state.mcp },
   };
 
   function run(verb, what, fn, onOk) {
@@ -84,30 +96,48 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
     } else {
       fail(`failed to ${verb.todo} ${what}: ${result.message || 'unknown error'}`);
     }
+    return result.ok;
   }
-  const ADD = { done: 'added', todo: 'add' };
-  const INSTALL = { done: 'installed', todo: 'install' };
-  const REMOVE = { done: 'removed', todo: 'remove' };
+
+  // With any invalid input we cannot tell "no longer declared" from "failed
+  // to load", so nothing is removed this run. Adds still happen.
+  const pruning = loadErrors.length === 0;
+  if (!pruning) say(`not pruning: invalid input (${loadErrors.length} error${loadErrors.length === 1 ? '' : 's'} above)`);
+
+  // Removals first, so a changed mcp server (in both remove and add) is
+  // removed before it is added back.
+  const removedMcp = new Set();
+  if (pruning) {
+    for (const ref of remove.plugins) {
+      run(REMOVE, `plugin ${ref.id}`, () => adapter.removePlugin(ref), () => owned.plugins.delete(ref.id));
+    }
+    for (const name of remove.mcp) {
+      run(REMOVE, `mcp ${name}`, () => adapter.removeMcp(name), () => {
+        delete owned.mcp[name];
+        removedMcp.add(name);
+      });
+    }
+  }
 
   for (const src of add.marketplaces) {
     run(ADD, `marketplace ${src}`, () => adapter.addMarketplace(src), () => owned.marketplaces.add(src));
   }
   for (const ref of add.plugins) {
     const id = pluginId(ref);
-    run(INSTALL, `plugin ${id}`, () => adapter.installPlugin(ref), () => owned.plugins.add(id));
+    run(INSTALL, `plugin ${id}`, () => adapter.installPlugin(ref), () => owned.plugins.set(id, pluginKey(ref)));
   }
   for (const [name, server] of Object.entries(add.mcp)) {
-    run(ADD, `mcp ${name}`, () => adapter.addMcp(name, server), () => owned.mcp.add(name));
+    // A changed server whose removal was skipped or failed keeps its old
+    // fingerprint and is retried on the next sync.
+    if (remove.mcp.includes(name) && !removedMcp.has(name)) continue;
+    run(ADD, `mcp ${name}`, () => adapter.addMcp(name, server), () => {
+      owned.mcp[name] = mcpFingerprint(server);
+    });
   }
-  for (const id of remove.plugins) {
-    run(REMOVE, `plugin ${id}`, () => adapter.removePlugin(parsePluginId(id)), () => owned.plugins.delete(id));
-  }
-  for (const name of remove.mcp) {
-    run(REMOVE, `mcp ${name}`, () => adapter.removeMcp(name), () => owned.mcp.delete(name));
-  }
+
   // removeMarketplace is optional. Without it a stale marketplace stays
   // registered and stays owned, so a later adapter can still prune it.
-  if (typeof adapter.removeMarketplace === 'function') {
+  if (pruning && typeof adapter.removeMarketplace === 'function') {
     for (const src of remove.marketplaces) {
       run(REMOVE, `marketplace ${src}`, () => adapter.removeMarketplace(src), () => owned.marketplaces.delete(src));
     }
@@ -115,8 +145,8 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
 
   const next = {
     marketplaces: [...owned.marketplaces],
-    plugins: [...owned.plugins],
-    mcp: [...owned.mcp],
+    plugins: [...owned.plugins.values()],
+    mcp: owned.mcp,
   };
   if (warning || !sameState(next, state)) {
     try {

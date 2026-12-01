@@ -16,9 +16,17 @@
 //   addMcp(name, server), removeMcp(name)  -> { ok: boolean, message: string }
 //   removeMarketplace(src)     optional, same return shape
 //
-// installPlugin gets a declaration PluginRef. removePlugin gets the ref parsed
-// back from its state identifier: { id, plugin, marketplace } or { id, source }.
-// Removing something that is already gone should return ok: true.
+// installPlugin gets a declaration PluginRef. removePlugin gets the owned
+// entry from state plus its identifier: { id, plugin, marketplace } or
+// { id, source }. Removing something that is already gone should return
+// ok: true. A changed mcp server duplo-ai owns is re-applied as removeMcp
+// then addMcp.
+//
+// removeMarketplace: pruning a marketplace duplo-ai added can break plugins
+// the user installed from it by hand. Before removing, check whether any
+// installed plugin other than ones duplo-ai is removing still comes from that
+// marketplace; if so, return { ok: false, message } explaining why (it stays
+// owned and is retried on the next sync) rather than removing it.
 
 const adapters = {};
 

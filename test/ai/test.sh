@@ -11,7 +11,8 @@ check "duplo-ai help" bash -c "duplo-ai --help | grep -q 'Usage: duplo-ai'"
 check "ai.d exists" test -d /usr/local/share/duplocloud/ai.d
 check "ai-agents exists" test -d /usr/local/share/duplocloud/ai-agents
 check "ai.d is world readable" bash -c "[ \"\$(stat -c %a /usr/local/share/duplocloud/ai.d)\" = 755 ]"
-check "duplo-ai sync with no agents exits 0" bash -c "duplo-ai sync | grep -q 'no agents available'"
+check "duplo-ai sync with no agents exits 0" duplo-ai sync
+check "duplo-ai sync says no agents available" bash -c "set -o pipefail; duplo-ai sync | grep -q 'no agents available'"
 check "duplo-ai list exits 0" duplo-ai list
 check "duplo-skills is gone" bash -c "! command -v duplo-skills"
 

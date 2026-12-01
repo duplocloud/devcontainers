@@ -77,11 +77,28 @@ A header or `env` value may *reference* an environment variable, never contain a
 
 ## Ownership and pruning
 
-Each agent has a state file next to its config dir (for example `${CLAUDE_CONFIG_DIR:-~/.claude}/duplocloud-ai-state.json`) listing what `duplo-ai` installed. On every sync:
+Each agent has a state file next to its config dir (for example `${CLAUDE_CONFIG_DIR:-~/.claude}/duplocloud-ai-state.json`) recording what `duplo-ai` installed:
+
+```json
+{
+  "version": 1,
+  "marketplaces": ["anthropics/claude-plugins-official"],
+  "plugins": [
+    { "plugin": "atlassian", "marketplace": "anthropics/claude-plugins-official" },
+    { "source": "https://github.com/atlassian/atlassian-mcp-server" }
+  ],
+  "mcp": { "github": "<sha256 of the declared server>" }
+}
+```
+
+It holds names and fingerprints only, never server config or secret values. On every sync:
 
 - Anything the agent already has (added by hand, or from a repo's `.mcp.json`) is left alone, never recorded as owned and never removed, even when a declaration uses the same name.
 - Entries `duplo-ai` installed that are no longer declared (feature removed, `ai: false`) are removed.
-- Only successful operations are recorded. A failed install is retried on the next sync.
+- An MCP server `duplo-ai` installed whose declaration changed (for example a new GitLab `host`) is removed and added again with the new config.
+- If you remove an entry `duplo-ai` installed, the next sync puts it back. To opt out, turn the feature's `ai` option off.
+- When any declaration or agent options file is invalid, nothing is removed that run (`not pruning: invalid input`). Additions still happen.
+- Only successful operations are recorded. A failed install is retried on the next sync, and a failed removal stays owned and is retried.
 - A missing state file means `duplo-ai` owns nothing. A corrupt one is reported and treated the same way.
 
 Entries are matched by identifier: the source for marketplaces, the server name for MCP, and for plugins `name@marketplace` (marketplace exactly as declared) or the source URL for `source` plugins.

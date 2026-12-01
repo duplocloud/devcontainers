@@ -11,7 +11,7 @@ All features live in `src/<id>/`:
 | `ai` | Base for AI features: Node.js ≥22 and the `duplo-ai` sync CLI |
 | `ai-claude` | Claude Code CLI with VS Code integration and skills |
 | `ai-codex` | Codex CLI with VS Code integration and skills |
-| `ai-gemini` | Gemini CLI with VS Code integration and skills |
+| `ai-gemini` | Gemini CLI and Antigravity CLI (`agy`) with VS Code integration, plus plugin and MCP sync for Antigravity |
 | `atlassian` | Atlassian CLI (`acli`), VS Code extension and AI declaration |
 | `aws-cli` | AWS CLI with custom aliases and AWS Toolkit extension |
 | `direnv` | direnv and a DuploCloud direnvrc |

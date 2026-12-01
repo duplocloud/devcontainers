@@ -1,6 +1,6 @@
 ## What it does
 
-> Status: Claude Code and Codex sync ship in 2.1.0 and are used by `ai-claude` 2.0 and `ai-codex` 2.0. Antigravity (`ai-gemini` 2.0) follows; until then its declarations are written but nothing consumes them.
+> Status: Claude Code, Codex and Antigravity sync ship in 2.1.0 and are used by `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (which installs the Antigravity CLI).
 
 The `ai` feature is the base for the agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity). It installs:
 
@@ -62,7 +62,7 @@ A header or `env` value may *reference* an environment variable, never contain a
 }
 ```
 
-`duplo-ai` never writes a resolved value. When an agent's config cannot expand `${VAR}` itself, that server is skipped for that agent with a message. Adapters that cannot expand variables at all are skipped by `duplo-ai` itself and logged; the Codex adapter maps what Codex supports (`bearer_token_env_var`, `env_http_headers`) and reports an unmappable server as a failure instead. Use variable names that do not look like credentials (`MCP_GITHUB_TOKEN`, not `GITHUB_TOKEN` or `GH_TOKEN`).
+`duplo-ai` never writes a resolved value. When an agent's config cannot expand `${VAR}` itself, that server is skipped for that agent with a message. Adapters that cannot expand variables at all (Antigravity) have those servers skipped by `duplo-ai` itself, with a message; the Codex adapter maps what Codex supports (`bearer_token_env_var`, `env_http_headers`) and reports an unmappable server as a failure instead. Use variable names that do not look like credentials (`MCP_GITHUB_TOKEN`, not `GITHUB_TOKEN` or `GH_TOKEN`).
 
 ## Agent options
 
@@ -111,8 +111,8 @@ Entries are matched by identifier: the source for marketplaces, the server name 
 # Sync every agent whose CLI is available (prints "no agents available" and exits 0 when none is)
 duplo-ai sync
 
-# Sync specific agents (needs the agent feature, for example ai-claude 2.0 or ai-codex 2.0)
-duplo-ai sync claude codex
+# Sync specific agents (needs the agent feature: ai-claude 2.0, ai-codex 2.0 or ai-gemini 2.0)
+duplo-ai sync claude codex antigravity
 
 # Show declarations, invalid files and agents
 duplo-ai list
@@ -137,6 +137,6 @@ DUPLO_AI_ROOT=/tmp/ai duplo-ai list
 node --test 'src/ai/scripts/duplo-ai/test/*.test.js'
 ```
 
-Agent adapters live in `lib/adapters/` (`claude.js` and `codex.js` drive the `claude` and `codex` CLIs); `test/claude.test.js` and `test/codex.test.js` run them against a fake CLI on `PATH` (`test/fake-claude.js`, `test/fake-codex.js`).
+Agent adapters live in `lib/adapters/` (`claude.js`, `codex.js` and `antigravity.js` drive the `claude`, `codex` and `agy` CLIs; `lib/safe-file.js` is the shared snapshot, temp-file-and-rename and restore used when an adapter edits an agent's config file); `test/claude.test.js`, `test/codex.test.js` and `test/antigravity.test.js` run them against a fake CLI on `PATH` (`test/fake-claude.js`, `test/fake-codex.js`, `test/fake-agy.js`).
 
-Version 2.0.0 removed the `duplo-skills` CLI: skills from `duplocloud/ai-ops` are replaced by plugins. Version 2.1.0 added the Claude Code and Codex adapters.
+Version 2.0.0 removed the `duplo-skills` CLI: skills from `duplocloud/ai-ops` are replaced by plugins. Version 2.1.0 added the Claude Code, Codex and Antigravity adapters.

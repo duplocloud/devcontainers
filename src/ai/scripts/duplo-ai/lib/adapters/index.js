@@ -66,3 +66,4 @@ module.exports = { adapters, register, get, list };
 
 register(require('./claude'));
 register(require('./codex'));
+register(require('./antigravity'));

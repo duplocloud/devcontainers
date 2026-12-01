@@ -15,7 +15,7 @@ Installs duploctl CLI via pip (if available) or prebuilt binary.
 
 | Options Id | Description | Type | Default Value |
 |-----|-----|-----|-----|
-| version | Version to install (e.g. v0.3.8). If 'latest' and pip is unavailable, falls back to v0.3.8 for binary install. | string | latest |
+| version | Version to install (e.g. v0.3.8). If 'latest' and pip is unavailable, resolves the newest release (falling back to v0.4.5 if that fails) for binary install. | string | latest |
 
 ## Version Selection
 

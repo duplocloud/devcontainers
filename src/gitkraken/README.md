@@ -15,7 +15,7 @@ Installs GitKraken CLI (gk) and GitLens VS Code extension for enhanced git opera
 
 | Options Id | Description | Type | Default Value |
 |-----|-----|-----|-----|
-| version | GitKraken CLI version to install | string | 3.1.51 |
+| version | GitKraken CLI version to install, or latest | string | latest |
 
 ## Customizations
 

@@ -1,6 +1,6 @@
 ## What it does
 
-> Status: Claude Code sync ships in 2.1.0 and is used by `ai-claude` 2.0. Codex (`ai-codex` 2.0) and Antigravity (`ai-gemini` 2.0) follow; until then their declarations are written but nothing consumes them.
+> Status: Claude Code and Codex sync ship in 2.1.0 and are used by `ai-claude` 2.0 and `ai-codex` 2.0. Antigravity (`ai-gemini` 2.0) follows; until then its declarations are written but nothing consumes them.
 
 The `ai` feature is the base for the agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity). It installs:
 
@@ -137,6 +137,6 @@ DUPLO_AI_ROOT=/tmp/ai duplo-ai list
 node --test 'src/ai/scripts/duplo-ai/test/*.test.js'
 ```
 
-Agent adapters live in `lib/adapters/` (`claude.js` drives the `claude` CLI); `test/claude.test.js` runs it against a fake `claude` on `PATH` (`test/fake-claude.js`).
+Agent adapters live in `lib/adapters/` (`claude.js` and `codex.js` drive the `claude` and `codex` CLIs); `test/claude.test.js` and `test/codex.test.js` run them against a fake CLI on `PATH` (`test/fake-claude.js`, `test/fake-codex.js`).
 
-Version 2.0.0 removed the `duplo-skills` CLI: skills from `duplocloud/ai-ops` are replaced by plugins. Version 2.1.0 added the Claude Code adapter.
+Version 2.0.0 removed the `duplo-skills` CLI: skills from `duplocloud/ai-ops` are replaced by plugins. Version 2.1.0 added the Claude Code and Codex adapters.

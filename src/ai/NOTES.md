@@ -62,7 +62,7 @@ A header or `env` value may *reference* an environment variable, never contain a
 }
 ```
 
-`duplo-ai` never writes a resolved value. When an agent's config cannot expand `${VAR}` itself, that server is skipped for that agent with a message. Use variable names that do not look like credentials (`MCP_GITHUB_TOKEN`, not `GITHUB_TOKEN` or `GH_TOKEN`).
+`duplo-ai` never writes a resolved value. When an agent's config cannot expand `${VAR}` itself, that server is skipped for that agent with a message. Adapters that cannot expand variables at all are skipped by `duplo-ai` itself and logged; the Codex adapter maps what Codex supports (`bearer_token_env_var`, `env_http_headers`) and reports an unmappable server as a failure instead. Use variable names that do not look like credentials (`MCP_GITHUB_TOKEN`, not `GITHUB_TOKEN` or `GH_TOKEN`).
 
 ## Agent options
 

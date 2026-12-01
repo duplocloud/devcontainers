@@ -215,13 +215,13 @@ test('codex adapter: a failed add that left nothing behind is a failure', (t) =>
   assert.match(result.message, /invalid server name/);
 });
 
-test('codex adapter: headers Codex does not read back roll the server back', (t) => {
+test('codex adapter: headers Codex does not read back restore the config', (t) => {
   const fake = fakeCodex(t, { hideHeaders: true });
   const result = codex.addMcp('svc', { type: 'http', url: 'https://example.com/mcp', headers: { 'X-Key': '${MCP_KEY}' } });
   assert.equal(result.ok, false);
-  assert.match(result.message, /removed it/);
+  assert.match(result.message, /restored config.toml/);
   assert.deepEqual(codex.existing().mcp, []);
-  assert.deepEqual(writes(fake.calls()).map((argv) => argv.slice(0, 3)), [['mcp', 'add', 'svc'], ['mcp', 'remove', 'svc']]);
+  assert.deepEqual(writes(fake.calls()).map((argv) => argv.slice(0, 3)), [['mcp', 'add', 'svc']]);
 });
 
 test('codex adapter: existing() with nothing configured', (t) => {
@@ -460,4 +460,63 @@ test('codex adapter: sync installs once, then is up to date, then prunes only wh
   assert.deepEqual(fake.state().marketplaces, []);
   assert.deepEqual(fake.state().plugins, []);
   assert.deepEqual(codex.existing().mcp, ['mine']);
+});
+
+test('codex adapter: a verification failure restores config.toml byte for byte', (t) => {
+  const fake = fakeCodex(t, { hideHeaders: true });
+  const original = '# mine\n[mcp_servers.mine]\nurl = "https://example.com/mcp"'; // no trailing newline
+  fs.writeFileSync(path.join(fake.codexHome, 'config.toml'), original);
+  const result = codex.addMcp('svc', { type: 'http', url: 'https://example.com/other', headers: { 'X-Key': '${MCP_KEY}' } });
+  assert.equal(result.ok, false);
+  assert.equal(fake.config(), original);
+});
+
+test('codex adapter: a symlinked config.toml stays a symlink and keeps its mode', (t) => {
+  const fake = fakeCodex(t);
+  const real = path.join(fake.dir, 'dotfiles', 'codex.toml');
+  fs.mkdirSync(path.dirname(real));
+  fs.writeFileSync(real, '[mcp_servers.mine]\nurl = "https://example.com/mcp"\n', { mode: 0o640 });
+  fs.chmodSync(real, 0o640);
+  const link = path.join(fake.codexHome, 'config.toml');
+  fs.symlinkSync(real, link);
+
+  const result = codex.addMcp('svc', { type: 'http', url: 'https://example.com/other', headers: { 'X-Key': '${MCP_KEY}' } });
+  assert.equal(result.ok, true, result.message);
+  assert.ok(fs.lstatSync(link).isSymbolicLink());
+  assert.match(fs.readFileSync(real, 'utf8'), /env_http_headers\]\n"X-Key" = "MCP_KEY"/);
+  assert.equal(fs.statSync(real).mode & 0o7777, 0o640);
+  assert.deepEqual(fs.readdirSync(path.dirname(real)), ['codex.toml']);
+});
+
+test('codex adapter: lone surrogates in a literal header are skipped', (t) => {
+  const fake = fakeCodex(t);
+  const result = codex.addMcp('svc', { type: 'http', url: 'https://example.com/mcp', headers: { 'X-A': 'bad\ud800' } });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /^skipped/);
+  assert.deepEqual(writes(fake.calls()), []);
+  assert.equal(codex.addMcp('svc', { type: 'http', url: 'https://example.com/mcp', headers: { 'X-A': 'ok😀' } }).ok, true);
+});
+
+test('codex adapter: addMarketplace for a marketplace Codex already had is ok but not owned', (t) => {
+  fakeCodex(t, { marketplaces: [OFFICIAL_ENTRY] });
+  const had = codex.addMarketplace(OFFICIAL);
+  assert.equal(had.ok, true);
+  assert.equal(had.owned, false);
+  const fresh = codex.addMarketplace('acme/tools');
+  assert.equal(fresh.ok, true);
+  assert.notEqual(fresh.owned, false);
+});
+
+test('codex adapter: sync does not own a marketplace Codex already had', (t) => {
+  fakeCodex(t, { marketplaces: [OFFICIAL_ENTRY] });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'duplo-ai-codex-sync-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const agentOptionsFile = path.join(root, 'codex.json');
+  // `@ref` is not echoed by Codex's list, so existing() cannot match it.
+  fs.writeFileSync(agentOptionsFile, JSON.stringify({ marketplaces: [`${OFFICIAL}@main`] }));
+  const report = sync('codex', { adapter: codex, declDir: path.join(root, 'ai.d'), agentOptionsFile });
+  assert.equal(report.failed, 0, report.lines.join('\n'));
+  assert.match(report.lines.join('\n'), /already present; not taking ownership/);
+  assert.equal(report.changed, 0);
+  assert.equal(fs.existsSync(codex.stateFile()), false);
 });

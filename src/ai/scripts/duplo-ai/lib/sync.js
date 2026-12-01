@@ -89,7 +89,10 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
 
   function run(verb, what, fn, onOk) {
     const result = attempt(fn);
-    if (result.ok && verb === REMOVE && /^kept:/.test(result.message || '')) {
+    if (result.ok && result.owned === false) {
+      // The agent already had it (the user's own): fine, but never ours to prune.
+      say(`${what} already present; not taking ownership`);
+    } else if (result.ok && verb === REMOVE && /^kept:/.test(result.message || '')) {
       // The adapter declined to remove it (a user plugin still uses it), so it
       // stays registered and duplo-ai just stops owning it.
       onOk();

@@ -533,3 +533,20 @@ test('sync: resolvePlugin throwing fails that removal and keeps ownership', (t) 
   assert.ok(report.lines.includes('fake: failed to remove plugin b@m: cannot resolve it: list exploded'), report.lines.join('\n'));
   assert.deepEqual(readState(adapter).plugins.map(pluginId), ['a@m', 'b@m']);
 });
+
+test('sync: an add result with owned: false succeeds without taking ownership', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'duplo-ai-sync-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const adapter = fakeAdapter(root);
+  adapter.addMarketplace = (src) => {
+    adapter.calls.push(`marketplace:${src}`);
+    return { ok: true, owned: false, message: 'already added' };
+  };
+  const agentOptionsFile = path.join(root, 'fake.json');
+  fs.writeFileSync(agentOptionsFile, JSON.stringify({ marketplaces: ['acme/tools'] }));
+  const report = sync('fake', { adapter, declDir: path.join(root, 'ai.d'), agentOptionsFile });
+  assert.equal(report.failed, 0);
+  assert.equal(report.changed, 0);
+  assert.match(report.lines.join('\n'), /marketplace acme\/tools already present; not taking ownership/);
+  assert.equal(fs.existsSync(adapter.stateFile()), false);
+});

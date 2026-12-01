@@ -21,6 +21,10 @@
 //                              when it cannot be resolved or is not installed.
 //                              May throw when the agent cannot be read.
 //
+// An add/install result may carry owned: false ({ ok: true, owned: false }) when
+// the agent reported the entry was already there; duplo-ai then does not record
+// ownership, so it is never pruned.
+//
 // installPlugin gets a declaration PluginRef. removePlugin gets the owned
 // entry from state plus its identifier: { id, plugin, marketplace } or
 // { id, source }. Removing something that is already gone should return

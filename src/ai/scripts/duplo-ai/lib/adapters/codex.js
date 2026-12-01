@@ -204,8 +204,8 @@ function mapHeaders(headers) {
     else if (whole) mapped.envHeaders[header] = whole[1];
     else if (value.includes('${')) {
       return { error: `header ${header} mixes text and ${'${VAR}'}; Codex can only send a variable as the whole header value (or Authorization: Bearer \${VAR})` };
-    } else if (/[\u0000-\u001f\u007f]/.test(value)) {
-      return { error: `header ${header} has control characters` };
+    } else if (/[\u0000-\u001f\u007f]/.test(value) || /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(value)) {
+      return { error: `header ${header} has control characters or invalid unicode` };
     } else mapped.headers[header] = value;
   }
   return mapped;
@@ -221,13 +221,39 @@ function configFile() {
   return path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'config.toml');
 }
 
+// config.toml as it is now, for putting back byte for byte. The file is
+// replaced at its real path (a symlinked config.toml stays a symlink) through
+// a unique temp file with the original mode.
+function snapshotConfig() {
+  let file = configFile();
+  const existed = fs.existsSync(file);
+  if (!existed) return { file, existed, data: Buffer.alloc(0), mode: 0o600 };
+  file = fs.realpathSync(file);
+  return { file, existed, data: fs.readFileSync(file), mode: fs.statSync(file).mode & 0o7777 };
+}
+
+function writeConfig(snap, data) {
+  const tmp = path.join(path.dirname(snap.file), `.config.toml.duplo-ai.${process.pid}.${Date.now()}.tmp`);
+  try {
+    fs.writeFileSync(tmp, data, { mode: snap.mode });
+    fs.chmodSync(tmp, snap.mode);
+    fs.renameSync(tmp, snap.file);
+  } catch (err) {
+    fs.rmSync(tmp, { force: true });
+    throw err;
+  }
+}
+
+// Appends text to the config as it is now (after `codex mcp add` wrote the server).
 function appendConfig(text) {
-  const file = configFile();
-  const current = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const next = `${current}${current && !current.endsWith('\n') ? '\n' : ''}${text}`;
-  const tmp = `${file}.duplo-ai.tmp`;
-  fs.writeFileSync(tmp, next, { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  const snap = snapshotConfig();
+  const lead = snap.data.length && snap.data[snap.data.length - 1] !== 0x0a ? '\n' : '';
+  writeConfig(snap, Buffer.concat([snap.data, Buffer.from(lead + text)]));
+}
+
+function restoreConfig(snap) {
+  if (snap.existed) writeConfig(snap, snap.data);
+  else fs.rmSync(snap.file, { force: true });
 }
 
 function same(a, b) {
@@ -282,7 +308,20 @@ const codex = {
   },
 
   addMarketplace(src) {
-    return dashed(src) || result(run(['plugin', 'marketplace', 'add', src, '--json']));
+    return dashed(src) || guard(() => {
+      const res = run(['plugin', 'marketplace', 'add', src, '--json']);
+      if (!res.ok) return result(res);
+      let added = null;
+      try {
+        added = JSON.parse(res.stdout);
+      } catch {
+        // The add worked; without the result we cannot tell, so claim it as before.
+      }
+      // Codex already had it (the user's own, maybe `owner/repo@ref`, which
+      // its list does not echo): not ours to prune later.
+      if (isObject(added) && added.alreadyAdded === true) return { ok: true, owned: false, message: 'already added' };
+      return { ok: true, message: '' };
+    });
   },
 
   removeMarketplace(src) {
@@ -349,6 +388,18 @@ const codex = {
       args = ['mcp', 'add', name, ...env.flatMap(([key, value]) => ['--env', `${key}=${value}`]), '--', ...argv];
     }
 
+    const tables = tomlTable(name, 'env_http_headers', extra.envHeaders) + tomlTable(name, 'http_headers', extra.headers);
+    // Taken before Codex touches the config, so a failure puts back exactly
+    // what the user had, whether or not Codex can still read the file.
+    let before = null;
+    if (tables) {
+      try {
+        before = snapshotConfig();
+      } catch (err) {
+        return { ok: false, message: `cannot read ${configFile()}: ${err.message}` };
+      }
+    }
+
     const res = run(args, timeout);
     let message = '';
     if (!res.ok) {
@@ -361,7 +412,6 @@ const codex = {
       message = `OAuth sign-in may be pending; run \`codex mcp login ${name}\``;
     }
 
-    const tables = tomlTable(name, 'env_http_headers', extra.envHeaders) + tomlTable(name, 'http_headers', extra.headers);
     if (tables) {
       try {
         appendConfig(tables);
@@ -370,8 +420,14 @@ const codex = {
           throw new Error('Codex did not read the headers back as written');
         }
       } catch (err) {
-        rollback(name);
-        return { ok: false, message: `could not write headers for mcp ${name}: ${err.message}; removed it` };
+        let note = 'restored config.toml';
+        try {
+          restoreConfig(before);
+        } catch (restoreErr) {
+          note = `could not restore config.toml: ${restoreErr.message}`;
+          rollback(name);
+        }
+        return { ok: false, message: `could not write headers for mcp ${name}: ${err.message}; ${note}` };
       }
     }
     return { ok: true, message };

@@ -8,16 +8,18 @@ All features live in `src/<id>/`:
 
 | Feature | Purpose |
 |---------|---------|
-| `ai` | Base dependencies for the AI CLI features (Node.js, skills downloader) |
+| `ai` | Base for AI features: Node.js ≥22 and the `duplo-ai` sync CLI |
 | `ai-claude` | Claude Code CLI with VS Code integration and skills |
 | `ai-codex` | Codex CLI with VS Code integration and skills |
 | `ai-gemini` | Gemini CLI with VS Code integration and skills |
+| `atlassian` | Atlassian CLI (`acli`), VS Code extension and AI declaration |
 | `aws-cli` | AWS CLI with custom aliases and AWS Toolkit extension |
 | `direnv` | direnv and a DuploCloud direnvrc |
 | `duploctl` | duploctl CLI via pip or prebuilt binary |
 | `gcloud-cli` | Google Cloud CLI, multi-architecture |
 | `git` | git plugins and global gitignore |
 | `github` | GitHub CLI (`gh`) with optional Copilot CLI and skills |
+| `gitlab` | GitLab CLI (`glab`), VS Code extension, self-hosted host option and AI declaration |
 | `gitkraken` | GitKraken CLI and GitLens extension |
 | `kubernetes` | Kubernetes config with DuploCloud JIT auth and VS Code extensions |
 | `onepassword-cli` | 1Password CLI with optional automatic SSH key setup |
@@ -41,6 +43,12 @@ All features live in `src/<id>/`:
 
 ## Running Feature Tests
 
+Unit tests for the `duplo-ai` CLI (Node built-ins only):
+
+```bash
+node --test 'src/ai/scripts/duplo-ai/test/*.test.js'
+```
+
 Install the CLI once: `npm install -g @devcontainers/cli`. Run from the repo root:
 
 ```bash
@@ -56,7 +64,7 @@ If the Docker host is not the machine running the CLI (Docker-outside-of-Docker,
 ## Versions
 
 - Every changed feature bumps `version` in its `devcontainer-feature.json`. Removing or renaming an option is a major bump, adding an option is minor, a fix is patch.
-- Do not make a feature `dependsOn` another at `:latest`; pin the major, for example `ghcr.io/duplocloud/devcontainers/ai:2`. Known exceptions: `ai-claude`, `ai-codex`, `ai-gemini` and `github` currently depend on `ai:latest`; they will move to `ai:2` when `ai` 2.0.0 ships. Do not copy that pattern.
+- Do not make a feature `dependsOn` another at `:latest`; pin the major, for example `ghcr.io/duplocloud/devcontainers/ai:2`. Known exception: `ai-claude` 1.x still depends on `ai:latest` and moves to `ai:2` in its 2.0; `github`, `ai-codex` and `ai-gemini` 1.x pin `ai:1`. Do not copy the `:latest` pattern.
 - Tool versions: features that install a tool expose a `version` option defaulting to `latest`. `latest` is resolved at install time from the GitHub `/releases/latest` redirect (see `resolve_latest_tag` in `src/github/install.sh`), not hardcoded.
 - Dependabot watches the `github-actions` and `devcontainers` ecosystems (`.github/dependabot.yml`).
 
@@ -64,9 +72,9 @@ If the Docker host is not the machine running the CLI (Docker-outside-of-Docker,
 
 The `main` ruleset `default` requires:
 - a pull request with 1 approving review from someone other than the author
-- the `test-global` status check, with the branch up to date with `main` (strict)
+- the `test-global` and `unit` status checks, with the branch up to date with `main` (strict)
 - signed commits
-- no bypass
+- bypass allowed for repository admins, maintainers and the duploctl GitHub App (still prefer a reviewed PR)
 
 Merge with a merge commit or squash, never rebase-merge (rebase drops GitHub's signatures).
 
@@ -84,7 +92,7 @@ Merge with a merge commit or squash, never rebase-merge (rebase drops GitHub's s
 - Write feature docs in `src/<id>/NOTES.md`. It is appended to the generated README by the release workflow.
 - Use `##` headings and below in NOTES.md (never `#`), and start directly with a `##` section so no text floats at the top.
 - Include examples for the feature.
-- Links: use `[Title](http://link)` format. In the main `README.md`, save reference URLs under `## References`. In NOTES.md put links inline where relevant and do not create a `## References` section.
+- Links: use `[Title](http://link)` format. In the main `README.md`, save reference URLs under `## References`. Every feature NOTES.md ends with a `## Links` section of `[Title](http://link)` entries for its important external pages (upstream docs and install guide, repo or releases, VS Code Marketplace page, and for AI integration the plugin repo and MCP docs).
 
 ## Specs and Plans
 

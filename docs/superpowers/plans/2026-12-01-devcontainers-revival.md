@@ -49,10 +49,8 @@
 
 The main ruleset needs an approval from someone other than the author, so each PR below needs a teammate to approve it.
 
-- **PR 1:** Tasks 1–6 (Leg 1). Merge, then run Release.
-- **PR 2:** Task 7 (`ai` v2). Merge, then run Release. The agent features v2 `dependsOn` `ai:2`, which must exist on ghcr before their feature tests can resolve it.
-- **PR 3:** Tasks 8–10 (agent features v2, Legs 2 and 3).
-- **PR 4:** Tasks 11–15 (new features, Leg 7 integrations, final docs pass).
+- **Checkpoint A (PR 1):** Tasks 1–7, 11 and 12. Merge, then run Release; that publishes `ai` 2.0.0.
+- **Checkpoint B (PR 2):** Tasks 8–10 and 13–15. The agent features v2 `dependsOn` `ai:2`, which must exist on ghcr before their feature tests can resolve it.
 
 Execution stops at each checkpoint for the merge and release (both publish), then resumes.
 

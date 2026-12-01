@@ -1,15 +1,8 @@
 {
   "id": "ai-gemini",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "name": "Gemini CLI AI",
-  "description": "Google's Gemini CLI with VS Code integration and skills support",
-  "options": {
-    "skills": {
-      "type": "string",
-      "default": "",
-      "description": "Comma-separated list of skills to install (e.g., 'tf-module,api-design')"
-    }
-  },
+  "description": "Google's Gemini CLI with VS Code integration",
   "customizations": {
     "vscode": {
       "extensions": [
@@ -18,7 +11,6 @@
     }
   },
   "dependsOn": {
-    "ghcr.io/duplocloud/devcontainers/ai:1": {}
-  },
-  "onCreateCommand": "bash /usr/local/share/ai-gemini-on-create.sh"
+    "ghcr.io/duplocloud/devcontainers/ai:2": {}
+  }
 }

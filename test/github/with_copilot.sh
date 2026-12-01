@@ -2,10 +2,6 @@
 set -e
 
 source dev-container-features-test-lib
-source /usr/local/etc/github-feature.conf
-
-# Check that Copilot is enabled
-check "copilot enabled" test "${INSTALLCOPILOT}" = "true"
 
 # Check that gh CLI is installed (Copilot requires it)
 check "gh cli installed" command -v gh

@@ -1,13 +1,1 @@
-{
-  "with_skills": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-    "features": {
-      "ai-gemini": {
-        "skills": "tf-module"
-      }
-    },
-    "remoteEnv": {
-      "GITHUB_TOKEN": "${localEnv:GITHUB_TOKEN}"
-    }
-  }
-}
+{}

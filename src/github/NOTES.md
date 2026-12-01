@@ -1,14 +1,15 @@
-## Copilot Skills Location
-GitHub Copilot agent skills are installed to the user scope directory `~/.copilot/skills` as documented in [Copilot Agent Skills](https://code.visualstudio.com/docs/copilot/customization/agent-skills). This feature downloads skills during container creation so they are ready for Copilot to discover.
+## GitHub CLI Feature
 
-Example:
-```json
-{
-  "features": {
-    "ghcr.io/duplocloud/devcontainers/github:1": {
-      "skills": "tf-module,devcontainers"
-    }
-  }
-}
-```
-This installs skills into `~/.copilot/skills/` inside the container.
+Installs the GitHub CLI (`gh`), and optionally the GitHub Copilot CLI with `installCopilot`. Use the `version` option to pin `gh`.
+
+## Upgrading from 1.x
+
+- The `skills` option and the `DUPLO_AI_SKILLS` variable are gone, along with Copilot skills from `duplocloud/ai-ops`.
+- The feature no longer depends on `ai`.
+
+## Links
+
+- [GitHub CLI manual](https://cli.github.com/manual/)
+- [GitHub CLI releases](https://github.com/cli/cli/releases)
+- [About GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-copilot-cli)
+- [GitHub Pull Requests extension](https://marketplace.visualstudio.com/items?itemName=GitHub.vscode-pull-request-github)

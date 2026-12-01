@@ -15,11 +15,5 @@ check "gh is installed" command -v gh
 check "gh version" gh --version
 check "gh newer than old pin" bash -c "v=\$(gh --version | head -1 | awk '{print \$3}'); [ \"\$(printf '%s\n' 2.106.0 \"\$v\" | sort -V | head -1)\" = 2.106.0 ]"
 
-# Check config file exists
-check "config file exists" test -f /usr/local/etc/github-feature.conf
-
-# Check on-create script exists
-check "on-create script exists" test -f /usr/local/share/github-on-create.sh
-
 # Report results
 reportResults

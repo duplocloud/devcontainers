@@ -129,16 +129,4 @@ if [ "${INSTALLCOPILOT}" = "true" ]; then
   bash "${FEATURE_DIR}/install-copilot.sh"
 fi
 
-# Copy on-create script to shared location
-cp "${FEATURE_DIR}/on-create.sh" /usr/local/share/github-on-create.sh
-chmod 755 /usr/local/share/github-on-create.sh
-
-# Save feature options to config file for use during onCreate lifecycle hook
-mkdir -p /usr/local/etc
-cat <<EOF > /usr/local/etc/github-feature.conf
-INSTALLCOPILOT="${INSTALLCOPILOT:-false}"
-SKILLS="${SKILLS:-}"
-EOF
-chmod 644 /usr/local/etc/github-feature.conf
-
 echo "GitHub CLI feature installed successfully!"

@@ -23,30 +23,7 @@ else
   echo "Command not found in PATH"
 fi
 
-# Copy on-create script to shared location
-echo ""
-echo "Step 3: Setting up on-create hook..."
-FEATURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-echo "Copying on-create script to /usr/local/share/ai-gemini-on-create.sh"
-cp "${FEATURE_DIR}/on-create.sh" /usr/local/share/ai-gemini-on-create.sh
-chmod +x /usr/local/share/ai-gemini-on-create.sh
-echo "✓ On-create hook configured"
-
-# Save feature options to config file for use during onCreate lifecycle hook
-echo ""
-echo "Step 4: Saving feature configuration..."
-mkdir -p /usr/local/etc
-cat <<EOF > /usr/local/etc/ai-gemini-feature.conf
-SKILLS="${SKILLS:-}"
-EOF
-chmod 644 /usr/local/etc/ai-gemini-feature.conf
-echo "Config file: /usr/local/etc/ai-gemini-feature.conf"
-echo "Skills option: '${SKILLS:-<none>}'"
-echo "✓ Configuration saved"
-
 echo ""
 echo "================================================"
 echo "✓ Gemini CLI AI installed successfully!"
 echo "================================================"
-echo ""
-echo "Note: Skills will be installed during container creation (on-create hook)"

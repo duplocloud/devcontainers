@@ -6,9 +6,11 @@ A specific `version` such as `1.3.41` installs the apt package `acli=1.3.41~*`. 
 
 ## AI declaration
 
-With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/atlassian.json`. > Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-antigravity`; until then declarations are written but nothing consumes them.
+With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/atlassian.json`.
 
-Agent features (`ai-claude`, `ai-codex`, `ai-antigravity`) read it through `duplo-ai sync`:
+> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
+
+Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync`:
 
 - Claude installs the `atlassian` plugin from the official `anthropics/claude-plugins-official` marketplace.
 - Antigravity installs the plugin from `https://github.com/atlassian/atlassian-mcp-server`.

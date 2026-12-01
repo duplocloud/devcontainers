@@ -20,9 +20,11 @@ Set `host` to your instance, for example `gitlab.example.com`. A leading `https:
 
 ## AI declaration
 
-With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/gitlab.json`. > Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-antigravity`; until then declarations are written but nothing consumes them.
+With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/gitlab.json`.
 
-Agent features (`ai-claude`, `ai-codex`, `ai-antigravity`) read it through `duplo-ai sync`:
+> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
+
+Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync`:
 
 - On `gitlab.com`, Claude installs the `gitlab` plugin from the official `anthropics/claude-plugins-official` marketplace.
 - Agents with no plugin entry get the MCP server `https://<host>/api/v4/mcp` registered. On `gitlab.com` Claude gets the plugin instead; self-hosted hosts declare no plugin, only the MCP server.

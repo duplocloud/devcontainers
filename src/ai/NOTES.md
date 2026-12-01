@@ -1,8 +1,8 @@
 ## What it does
 
-> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-antigravity`; until then declarations are written but nothing consumes them.
+> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
 
-The `ai` feature is the base for the agent features (`ai-claude`, `ai-codex`, `ai-antigravity`). It installs:
+The `ai` feature is the base for the agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity). It installs:
 
 - **Node.js 22 or newer.** An existing Node of 22+ is reused (for example from the [devcontainers node feature](https://github.com/devcontainers/features/tree/main/src/node)). Otherwise it installs the LTS through nvm when present, or from NodeSource with apt.
 - **`duplo-ai`**, a small Node CLI (built-ins only) that installs the plugins and MCP servers other features declare into each AI agent, and removes the ones it installed when they are no longer declared.

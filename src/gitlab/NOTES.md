@@ -30,3 +30,12 @@ The feature does not depend on `ai` or any agent. Without an agent feature the f
 ## Troubleshooting
 
 Claude Code has had OAuth scope problems with GitLab's hosted MCP server. If authentication fails, `glab mcp serve` runs a local stdio MCP server using your `glab` login and is a workable fallback. This feature does not configure it.
+
+## Links
+
+- [GitLab CLI documentation](https://docs.gitlab.com/cli/)
+- [GitLab CLI repository and releases](https://gitlab.com/gitlab-org/cli)
+- [GitLab Workflow extension on the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=GitLab.gitlab-workflow)
+- [GitLab MCP server documentation](https://docs.gitlab.com/user/gitlab_duo/model_context_protocol/mcp_server/)
+- [glab mcp serve](https://docs.gitlab.com/cli/mcp/serve/)
+- [Claude gitlab plugin](https://github.com/anthropics/claude-plugins-official/tree/main/external_plugins/gitlab)

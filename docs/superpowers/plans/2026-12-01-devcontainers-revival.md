@@ -26,6 +26,7 @@
 - Claude's official marketplace is referenced by source `anthropics/claude-plugins-official`. The Atlassian plugin repo is `https://github.com/atlassian/atlassian-mcp-server`.
 - VS Code extensions: `GitLab.gitlab-workflow` and `Atlassian.atlascode` (verify the Atlassian id on the Marketplace before use).
 - Docs: never edit `src/*/README.md` (generated). Write `src/*/NOTES.md` with `##` headings and below.
+- Every feature's `NOTES.md` ends with a `## Links` section of `[Title](url)` links to its important external pages (CLI docs/install guide, repo/releases, VS Code extension Marketplace page, plugin repo/marketplace entry, MCP docs).
 - Bash follows `.github/instructions/bash.instructions.md`:
   - `#!/usr/bin/env bash`
   - 2-space indent
@@ -416,6 +417,7 @@ CONTRIBUTING.md covers:
 **Files:**
 - Modify: `README.md` (feature list adds `ai`, `ai-claude`, `ai-codex`, `ai-gemini`, `ai-antigravity`, `atlassian`, `gitlab`, `github`, `duploctl`, `kubernetes` with one line each; add an "AI integration" section explaining declarations and sync, with a link to `src/ai/NOTES.md`; references for acli, glab, Atlassian MCP, GitLab MCP, Antigravity CLI)
 - Modify: `AGENTS.md`, `CONTRIBUTING.md` (add "Adding AI integration to a feature": write a declaration when `ai` is true; the schema lives in `src/ai/NOTES.md`)
+- Modify: every `src/*/NOTES.md` that lacks one gets a `## Links` section (see Global Constraints) with the feature's important external links; update AGENTS.md's NOTES.md policy accordingly (the `## Links` section replaces the old "no References section" rule)
 - Modify: `test.yml`'s `test-scenarios` matrix so it lists every feature that has a `scenarios.json` (`direnv` and `gitkraken` included if they have scenarios)
 
 - [ ] **Step 1:** Edit. Verify that the links resolve (Task 6, Step 2 command) and that `ls src` matches the README feature list: `diff <(ls src) <(grep -oE '^\- \*\*\[[a-z0-9-]+\]' README.md | grep -oE '[a-z0-9-]+' | sort)`, with empty output.

@@ -87,7 +87,7 @@ The extension is automatically installed in VS Code when using this feature.
 
 With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/gitkraken.json`.
 
-> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
+> Status: `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity) consume this declaration through `duplo-ai sync`.
 
 Agent features read it through `duplo-ai sync`:
 

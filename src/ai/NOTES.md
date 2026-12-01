@@ -142,3 +142,13 @@ node --test 'src/ai/scripts/duplo-ai/test/*.test.js'
 Agent adapters live in `lib/adapters/` (`claude.js`, `codex.js` and `antigravity.js` drive the `claude`, `codex` and `agy` CLIs; `lib/safe-file.js` is the shared snapshot, temp-file-and-rename and restore used when an adapter edits an agent's config file); `test/claude.test.js`, `test/codex.test.js` and `test/antigravity.test.js` run them against a fake CLI on `PATH` (`test/fake-claude.js`, `test/fake-codex.js`, `test/fake-agy.js`).
 
 Version 2.0.0 removed the `duplo-skills` CLI: skills from `duplocloud/ai-ops` are replaced by plugins. Version 2.1.0 added the Claude Code, Codex and Antigravity adapters.
+
+## Links
+
+- [Node.js downloads](https://nodejs.org/en/download)
+- [nvm](https://github.com/nvm-sh/nvm)
+- [NodeSource distributions](https://github.com/nodesource/distributions)
+- [devcontainers node feature](https://github.com/devcontainers/features/tree/main/src/node)
+- [Claude Code plugins](https://code.claude.com/docs/en/plugins)
+- [Codex plugins](https://developers.openai.com/codex/plugins)
+- [Antigravity plugins](https://antigravity.google/docs/plugins)

@@ -18,7 +18,7 @@ Installs the GitHub CLI (`gh`), and optionally the GitHub Copilot CLI with `inst
 
 With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/github.json`.
 
-> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
+> Status: `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity) consume this declaration through `duplo-ai sync`.
 
 Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync` and register the [GitHub MCP server](https://github.com/github/github-mcp-server) hosted at `https://api.githubcopilot.com/mcp/`. The declaration sends `Authorization: Bearer ${MCP_GITHUB_TOKEN}`; the variable is left unexpanded in the file and each agent expands it at runtime.
 

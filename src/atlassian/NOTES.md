@@ -8,7 +8,7 @@ A specific `version` such as `1.3.41` installs the apt package `acli=1.3.41~*`. 
 
 With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/atlassian.json`.
 
-> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
+> Status: `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity) consume this declaration through `duplo-ai sync`.
 
 Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync`:
 

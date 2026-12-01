@@ -1,13 +1,18 @@
 {
   "id": "ai-codex",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "name": "OpenAI Codex AI",
-  "description": "OpenAI's Codex CLI with VS Code integration and skills support",
+  "description": "OpenAI's Codex CLI with VS Code integration, plus the plugins and MCP servers other features declare",
   "options": {
-    "skills": {
+    "plugins": {
       "type": "string",
       "default": "",
-      "description": "Comma-separated list of skills to install (e.g., 'tf-module,api-design')"
+      "description": "Comma-separated plugins to install, as name@marketplace (e.g. 'atlassian@anthropics/claude-plugins-official')"
+    },
+    "marketplaces": {
+      "type": "string",
+      "default": "",
+      "description": "Comma-separated plugin marketplaces to add, as owner/repo or a git URL (e.g. 'anthropics/claude-plugins-official')"
     }
   },
   "customizations": {
@@ -18,7 +23,7 @@
     }
   },
   "dependsOn": {
-    "ghcr.io/duplocloud/devcontainers/ai:1": {}
+    "ghcr.io/duplocloud/devcontainers/ai:2": {}
   },
   "onCreateCommand": "bash /usr/local/share/ai-codex-on-create.sh"
 }

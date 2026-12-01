@@ -8,6 +8,8 @@ GITLAB_HOST="${HOST:-gitlab.com}"
 GLAB_AI="${AI:-true}"
 AI_DIR="/usr/local/share/duplocloud/ai.d"
 FEATURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "${FEATURE_DIR}/host.sh"
 LATEST_URL="https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/releases/permalink/latest"
 
 # Install any missing packages.
@@ -22,22 +24,6 @@ function ensure_packages() # $@=packages
     apt-get update
     apt-get install -y --no-install-recommends "${missing[@]}"
   fi
-}
-
-# Strip the scheme and trailing slashes, then reject anything that is not a bare host.
-function normalize_host() # $1=host
-{
-  local host="$1"
-  host="${host#https://}"
-  host="${host#http://}"
-  while [ "${host%/}" != "${host}" ]; do
-    host="${host%/}"
-  done
-  if [ -z "${host}" ] || [[ "${host}" =~ [[:space:]/] ]]; then
-    echo "ERROR: invalid host '$1'. Use a bare host name such as gitlab.example.com" >&2
-    exit 1
-  fi
-  echo "${host}"
 }
 
 # Print the latest release tag, for example v1.134.0. The permalink redirects, so follow it.
@@ -105,6 +91,8 @@ fi
 
 # Copy on-create script to shared location and persist the host for it.
 cp "${FEATURE_DIR}/on-create.sh" /usr/local/share/gitlab-on-create.sh
+cp "${FEATURE_DIR}/host.sh" /usr/local/share/gitlab-host.sh
+chmod 644 /usr/local/share/gitlab-host.sh
 chmod 755 /usr/local/share/gitlab-on-create.sh
 mkdir -p /usr/local/etc
 cat <<CONF > /usr/local/etc/gitlab-feature.conf

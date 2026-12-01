@@ -16,4 +16,11 @@ check "declaration names the gitlab.com MCP url" grep -q '"url": "https://gitlab
 check "declaration has the plugin" grep -q '"plugin": "gitlab"' "${DECL}"
 check "on-create script installed" test -x /usr/local/share/gitlab-on-create.sh
 
+# normalize_host exits on invalid input, so rejections run in a subshell.
+check "host is normalized" bash -c "source /usr/local/share/gitlab-host.sh && [ \"\$(normalize_host 'https://GitLab.Example.com/')\" = gitlab.example.com ]"
+check "host with port accepted" bash -c "source /usr/local/share/gitlab-host.sh && [ \"\$(normalize_host 'gitlab.example.com:8443')\" = gitlab.example.com:8443 ]"
+for bad in 'bad host' 'a"b' 'a$(x)' 'a/b' 'a`x`' 'a\\b' ''; do
+  check "host rejected: ${bad}" bash -c "source /usr/local/share/gitlab-host.sh && ! ( normalize_host \"\$1\" ) 2> /dev/null" _ "${bad}"
+done
+
 reportResults

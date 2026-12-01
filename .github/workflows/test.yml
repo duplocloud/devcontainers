@@ -42,6 +42,7 @@ jobs:
         - git
         - github
         - gitkraken
+        - gitlab
         - kubernetes
         - onepassword-cli
         - openvpn
@@ -77,6 +78,7 @@ jobs:
           - gcloud-cli
           - git
           - github
+          - gitlab
           - kubernetes
           - onepassword-cli
           - openvpn

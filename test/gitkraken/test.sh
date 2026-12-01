@@ -32,5 +32,4 @@ check "git is installed" bash -lc "command -v git"
 check "git version" bash -lc "git --version"
 
 # Report results
-
 reportResults

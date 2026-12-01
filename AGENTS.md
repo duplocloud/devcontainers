@@ -27,7 +27,7 @@ All features live in `src/<id>/`:
 ## Project Layout
 
 - `src/<id>/` - one feature: `devcontainer-feature.json`, `install.sh`, optional extra scripts, `NOTES.md`, and a generated `README.md`.
-- `test/<id>/` - tests for that feature: `test.sh` (default run) and `scenarios.json` plus scenario scripts.
+- `test/<id>/` - tests for that feature: `test.sh` (default run) and, optionally, `scenarios.json` plus scenario scripts.
 - `.devcontainer/` - this repo's own devcontainer. `.devcontainer/features` is a symlink to `src`, so `./features/<id>` references use the local source.
 - `.github/workflows/` - `test.yml`, `validate.yml`, `release.yml`.
 - `.github/agents/` - `debug`, `devcontainer`, `git` agent definitions. `.github/prompts/` - `new-feature` and `ship` prompts. `.github/instructions/` - bash and YAML style rules.
@@ -56,7 +56,7 @@ If the Docker host is not the machine running the CLI (Docker-outside-of-Docker,
 ## Versions
 
 - Every changed feature bumps `version` in its `devcontainer-feature.json`. Removing or renaming an option is a major bump, adding an option is minor, a fix is patch.
-- Do not make a feature `dependsOn` another at `:latest`; pin the major, for example `ghcr.io/duplocloud/devcontainers/ai:2`.
+- Do not make a feature `dependsOn` another at `:latest`; pin the major, for example `ghcr.io/duplocloud/devcontainers/ai:2`. Known exceptions: `ai-claude`, `ai-codex`, `ai-gemini` and `github` currently depend on `ai:latest`; they will move to `ai:2` when `ai` 2.0.0 ships. Do not copy that pattern.
 - Tool versions: features that install a tool expose a `version` option defaulting to `latest`. `latest` is resolved at install time from the GitHub `/releases/latest` redirect (see `resolve_latest_tag` in `src/github/install.sh`), not hardcoded.
 - Dependabot watches the `github-actions` and `devcontainers` ecosystems (`.github/dependabot.yml`).
 

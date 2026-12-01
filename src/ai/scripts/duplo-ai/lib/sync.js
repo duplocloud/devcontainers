@@ -89,7 +89,12 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
 
   function run(verb, what, fn, onOk) {
     const result = attempt(fn);
-    if (result.ok) {
+    if (result.ok && verb === REMOVE && /^kept:/.test(result.message || '')) {
+      // The adapter declined to remove it (a user plugin still uses it), so it
+      // stays registered and duplo-ai just stops owning it.
+      onOk();
+      say(`kept ${what} (${result.message.replace(/^kept:\s*/, '')}); released ownership`);
+    } else if (result.ok) {
       report.changed++;
       onOk();
       say(`${verb.done} ${what}${result.message ? ` (${result.message})` : ''}`);

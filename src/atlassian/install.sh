@@ -55,10 +55,10 @@ ensure_packages ca-certificates curl gnupg
 add_repo
 apt-get update
 
-# Package versions look like 1.3.41~stable, so match on the prefix.
+# Package versions look like 1.3.41~stable. Match "<version>~*" so 1.3.4 does not also match 1.3.41.
 ACLI_PACKAGE="acli"
 if [ "${ACLI_VERSION}" != "latest" ]; then
-  ACLI_PACKAGE="acli=${ACLI_VERSION#v}*"
+  ACLI_PACKAGE="acli=${ACLI_VERSION#v}~*"
 fi
 apt-get install -y --no-install-recommends "${ACLI_PACKAGE}"
 rm -rf /var/lib/apt/lists/*

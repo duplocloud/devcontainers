@@ -1,5 +1,7 @@
 ## What it does
 
+> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-antigravity`; until then declarations are written but nothing consumes them.
+
 The `ai` feature is the base for the agent features (`ai-claude`, `ai-codex`, `ai-antigravity`). It installs:
 
 - **Node.js 22 or newer.** An existing Node of 22+ is reused (for example from the [devcontainers node feature](https://github.com/devcontainers/features/tree/main/src/node)). Otherwise it installs the LTS through nvm when present, or from NodeSource with apt.
@@ -109,7 +111,7 @@ Entries are matched by identifier: the source for marketplaces, the server name 
 # Sync every agent whose CLI is available (prints "no agents available" and exits 0 when none is)
 duplo-ai sync
 
-# Sync specific agents
+# Sync specific agents (needs the agent feature, for example ai-claude 2.0 or ai-codex 2.0)
 duplo-ai sync claude codex
 
 # Show declarations, invalid files and agents

@@ -309,6 +309,21 @@ test('sync: owned marketplace no longer desired is removed', (t) => {
   assert.ok(adapter.have.marketplaces.has('user/market'));
 });
 
+test('sync: a marketplace the adapter keeps is reported as kept and released', (t) => {
+  const fx = fixture(t, { options: { plugins: [], marketplaces: ['acme/tools'] } });
+  const adapter = fakeAdapter(fx.root);
+  adapter.removeMarketplace = () => ({ ok: true, message: 'kept: still used by review@acme' });
+  sync('fake', { adapter, ...fx });
+  writeOptions(fx, { plugins: [], marketplaces: [] });
+
+  const report = sync('fake', { adapter, ...fx });
+  assert.equal(report.failed, 0);
+  assert.equal(report.changed, 0);
+  assert.deepEqual(report.lines, ['fake: kept marketplace acme/tools (still used by review@acme); released ownership']);
+  assert.deepEqual(readState(adapter).marketplaces, []);
+  assert.ok(adapter.have.marketplaces.has('acme/tools'));
+});
+
 test('sync: adapter without removeMarketplace keeps the stale marketplace owned', (t) => {
   const fx = fixture(t, { options: { plugins: [], marketplaces: ['acme/tools'] } });
   const adapter = fakeAdapter(fx.root);

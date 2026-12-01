@@ -35,7 +35,7 @@ function resolve_latest_tag() # $1=owner/repo
 GH_VERSION="${VERSION:-latest}"
 if [ "${GH_VERSION}" = "latest" ]; then
   GH_TAG="$(resolve_latest_tag cli/cli)" || GH_TAG=""
-  if [ -z "${GH_TAG}" ] || [ "${GH_TAG}" = "latest" ]; then
+  if [ -z "${GH_TAG}" ]; then
     echo "ERROR: could not resolve the latest GitHub CLI release" >&2
     exit 1
   fi

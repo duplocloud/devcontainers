@@ -25,8 +25,9 @@
 // removeMarketplace: pruning a marketplace duplo-ai added can break plugins
 // the user installed from it by hand. Before removing, check whether any
 // installed plugin other than ones duplo-ai is removing still comes from that
-// marketplace; if so, return { ok: false, message } explaining why (it stays
-// owned and is retried on the next sync) rather than removing it.
+// marketplace; if so, leave it registered and return
+// { ok: true, message: 'kept: still used by <plugin>' }. duplo-ai then drops
+// ownership of it (it is never removed later) and reports it as kept.
 
 const adapters = {};
 

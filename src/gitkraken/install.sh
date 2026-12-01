@@ -12,8 +12,31 @@ if ! command -v unzip &> /dev/null; then
   apt-get update && apt-get install -y unzip
 fi
 
-# GitKraken CLI version (from feature option)
-GK_VERSION="${VERSION}"
+# Print the latest release tag (e.g. v2.106.0) of a GitHub repo.
+# Reads the /releases/latest redirect, which avoids the rate-limited API.
+# Fails unless the result looks like a version tag.
+function resolve_latest_tag() # $1=owner/repo
+{
+  local repo="$1"
+  local url
+  local tag
+  url="$(curl -fsSLI --retry 3 --max-time 30 -o /dev/null -w '%{url_effective}' "https://github.com/${repo}/releases/latest")" || return 1
+  tag="${url##*/}"
+  [[ "${tag}" =~ ^v?[0-9]+\.[0-9]+ ]] || return 1
+  printf '%s\n' "${tag}"
+}
+
+# GitKraken CLI version: "latest" or a specific version, with or without a leading v
+GK_VERSION="${VERSION:-latest}"
+if [ "${GK_VERSION}" = "latest" ]; then
+  GK_TAG="$(resolve_latest_tag gitkraken/gk-cli)" || GK_TAG=""
+  if [ -z "${GK_TAG}" ]; then
+    echo "ERROR: could not resolve the latest GitKraken CLI release"
+    exit 1
+  fi
+  GK_VERSION="${GK_TAG}"
+fi
+GK_VERSION="${GK_VERSION#v}"
 
 # Detect OS and architecture
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"

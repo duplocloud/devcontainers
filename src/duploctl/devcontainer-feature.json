@@ -1,13 +1,13 @@
 {
   "id": "duploctl",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "name": "duploctl",
   "description": "Installs duploctl CLI via pip (if available) or prebuilt binary.",
   "options": {
     "version": {
       "type": "string",
       "default": "latest",
-      "description": "Version to install (e.g. v0.3.8). If 'latest' and pip is unavailable, falls back to v0.3.8 for binary install."
+      "description": "Version to install (e.g. v0.3.8). If 'latest' and pip is unavailable, resolves the newest release (falling back to v0.4.5 if that fails) for binary install."
     }
   },
   "installsAfter": [

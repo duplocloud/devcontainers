@@ -42,10 +42,11 @@
 // installed": reading it as empty would make duplo-ai install over, and then
 // own, what the user already has.
 
-const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+
+const safeFile = require('../safe-file');
 
 const QUICK = 30 * 1000;
 // Adding a marketplace or installing a plugin clones a git repo.
@@ -221,39 +222,18 @@ function configFile() {
   return path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'config.toml');
 }
 
-// config.toml as it is now, for putting back byte for byte. The file is
-// replaced at its real path (a symlinked config.toml stays a symlink) through
-// a unique temp file with the original mode.
+// config.toml as it is now, for putting back byte for byte (lib/safe-file.js:
+// replaced at its real path, so a symlinked config.toml stays a symlink,
+// through a unique temp file with the original mode).
 function snapshotConfig() {
-  let file = configFile();
-  const existed = fs.existsSync(file);
-  if (!existed) return { file, existed, data: Buffer.alloc(0), mode: 0o600 };
-  file = fs.realpathSync(file);
-  return { file, existed, data: fs.readFileSync(file), mode: fs.statSync(file).mode & 0o7777 };
-}
-
-function writeConfig(snap, data) {
-  const tmp = path.join(path.dirname(snap.file), `.config.toml.duplo-ai.${process.pid}.${Date.now()}.tmp`);
-  try {
-    fs.writeFileSync(tmp, data, { mode: snap.mode });
-    fs.chmodSync(tmp, snap.mode);
-    fs.renameSync(tmp, snap.file);
-  } catch (err) {
-    fs.rmSync(tmp, { force: true });
-    throw err;
-  }
+  return safeFile.snapshot(configFile(), 0o600);
 }
 
 // Appends text to the config as it is now (after `codex mcp add` wrote the server).
 function appendConfig(text) {
   const snap = snapshotConfig();
   const lead = snap.data.length && snap.data[snap.data.length - 1] !== 0x0a ? '\n' : '';
-  writeConfig(snap, Buffer.concat([snap.data, Buffer.from(lead + text)]));
-}
-
-function restoreConfig(snap) {
-  if (snap.existed) writeConfig(snap, snap.data);
-  else fs.rmSync(snap.file, { force: true });
+  safeFile.write(snap, Buffer.concat([snap.data, Buffer.from(lead + text)]));
 }
 
 function same(a, b) {
@@ -422,7 +402,7 @@ const codex = {
       } catch (err) {
         let note = 'restored config.toml';
         try {
-          restoreConfig(before);
+          safeFile.restore(before);
         } catch (restoreErr) {
           note = `could not restore config.toml: ${restoreErr.message}`;
           rollback(name);

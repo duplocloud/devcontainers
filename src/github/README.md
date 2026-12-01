@@ -15,6 +15,7 @@ Installs GitHub CLI (gh) with optional GitHub Copilot CLI and skills support
 
 | Options Id | Description | Type | Default Value |
 |-----|-----|-----|-----|
+| version | GitHub CLI version to install (e.g., '2.100.0'), or 'latest' | string | latest |
 | installCopilot | Install GitHub Copilot CLI extension | boolean | false |
 | skills | Comma-separated list of Copilot skills to install (e.g., 'tf-module,api-design'). Skills are always downloaded when specified, regardless of authentication status. | string | - |
 

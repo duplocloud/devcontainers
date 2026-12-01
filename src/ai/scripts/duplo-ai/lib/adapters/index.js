@@ -45,3 +45,5 @@ function list() {
 }
 
 module.exports = { adapters, register, get, list };
+
+register(require('./claude'));

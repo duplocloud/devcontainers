@@ -1,6 +1,6 @@
 {
   "name": "duplo-ai",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Syncs DuploCloud feature AI declarations (plugins and MCP servers) into AI agent CLIs",
   "private": true,
   "bin": {

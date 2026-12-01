@@ -9,7 +9,8 @@
 //     plugins: [{ id, scope }],
 //     mcp: { [name]: server },
 //     mcpListExtra: [lines],       extra `claude mcp list` output lines
-//     fail: ["plugin install", ...] }  argv prefixes that exit 1
+//     fail: ["plugin install", ...],   argv prefixes that exit 1
+//     wrapLists: true }               print list JSON as an object, not an array
 //
 // Output text and JSON shapes copy Claude Code 2.1.333.
 
@@ -30,7 +31,7 @@ function load() {
   }
 }
 
-const state = { marketplaces: [], plugins: [], mcp: {}, mcpListExtra: [], fail: [], ...load() };
+const state = { marketplaces: [], plugins: [], mcp: {}, mcpListExtra: [], fail: [], wrapLists: false, ...load() };
 
 function save() {
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
@@ -66,7 +67,7 @@ const [a, b, c, d] = args;
 if (a === '--version') {
   out('2.1.333 (Claude Code)');
 } else if (a === 'plugin' && b === 'marketplace' && c === 'list') {
-  out(JSON.stringify(state.marketplaces, null, 2));
+  out(JSON.stringify(state.wrapLists ? { marketplaces: state.marketplaces } : state.marketplaces, null, 2));
 } else if (a === 'plugin' && b === 'marketplace' && c === 'add') {
   const name = marketplaceName(d);
   if (!state.marketplaces.some((m) => m.name === name)) {
@@ -82,7 +83,8 @@ if (a === '--version') {
   save();
   out(`✔ Successfully removed marketplace: ${d}`);
 } else if (a === 'plugin' && b === 'list') {
-  out(JSON.stringify(state.plugins.map((p) => ({ version: 'abc123', enabled: true, ...p })), null, 2));
+  const list = state.plugins.map((p) => ({ version: 'abc123', enabled: true, ...p }));
+  out(JSON.stringify(state.wrapLists ? { plugins: list } : list, null, 2));
 } else if (a === 'plugin' && (b === 'install' || b === 'i')) {
   const [name, market] = c.split('@');
   if (!state.marketplaces.some((m) => m.name === market)) {

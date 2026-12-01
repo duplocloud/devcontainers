@@ -329,3 +329,124 @@ test('claude adapter: sync installs once, then is up to date, then prunes', (t) 
   assert.deepEqual(state.plugins, [{ id: 'cc-plugin-verbs@builtin', scope: 'user' }]);
   assert.deepEqual(Object.keys(state.mcp), ['mine']);
 });
+
+test('claude adapter: list output that is not a JSON array is an error, never "nothing installed"', (t) => {
+  const fake = fakeClaude(t, {
+    wrapLists: true,
+    marketplaces: [OFFICIAL_ENTRY],
+    plugins: [{ id: 'atlassian@claude-plugins-official', scope: 'user' }],
+  });
+
+  assert.throws(() => claude.existing(), /not a JSON array/);
+  const ref = { id: `atlassian@${OFFICIAL}`, plugin: 'atlassian', marketplace: OFFICIAL };
+  const removed = claude.removePlugin(ref);
+  assert.equal(removed.ok, false);
+  assert.match(removed.message, /not a JSON array/);
+  assert.equal(claude.removeMarketplace(OFFICIAL).ok, false);
+  assert.equal(claude.installPlugin({ agents: ['claude'], ...ref }).ok, false);
+  assert.throws(() => claude.resolvePlugin(ref), /not a JSON array/);
+  assert.deepEqual(writes(fake.calls()), []);
+});
+
+test('claude adapter: sync with unreadable list output changes and owns nothing', (t) => {
+  const fake = fakeClaude(t, {
+    wrapLists: true,
+    marketplaces: [OFFICIAL_ENTRY],
+    plugins: [{ id: 'atlassian@claude-plugins-official', scope: 'user' }],
+  });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'duplo-ai-claude-sync-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  withEnv(t, { CLAUDE_CONFIG_DIR: path.join(root, 'claude') });
+  const agentOptionsFile = path.join(root, 'claude.json');
+  fs.writeFileSync(agentOptionsFile, JSON.stringify({ plugins: ['atlassian@claude-plugins-official'], marketplaces: [OFFICIAL] }));
+
+  const report = sync('claude', { adapter: claude, declDir: path.join(root, 'ai.d'), agentOptionsFile });
+  assert.equal(report.failed, 1);
+  assert.match(report.lines.join('\n'), /cannot read existing claude config/);
+  assert.deepEqual(writes(fake.calls()), []);
+  assert.equal(fs.existsSync(claude.stateFile()), false);
+});
+
+test('claude adapter: resolvePlugin maps name and source forms to the installed id', (t) => {
+  fakeClaude(t, {
+    marketplaces: [OFFICIAL_ENTRY],
+    plugins: [{ id: 'atlassian@claude-plugins-official', scope: 'user' }],
+  });
+  const BY_NAME = 'atlassian@claude-plugins-official';
+  assert.equal(claude.resolvePlugin({ plugin: 'atlassian', marketplace: OFFICIAL }), BY_NAME);
+  assert.equal(claude.resolvePlugin({ plugin: 'atlassian', marketplace: 'claude-plugins-official' }), BY_NAME);
+  assert.equal(claude.resolvePlugin({ plugin: 'jira', marketplace: OFFICIAL }), null);
+  assert.equal(claude.resolvePlugin({ source: 'https://github.com/atlassian/atlassian-mcp-server' }), null);
+});
+
+test('claude adapter: sync keeps a plugin still listed by name when its source-form declaration goes away', (t) => {
+  const BY_NAME = 'atlassian@claude-plugins-official';
+  const fake = fakeClaude(t);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'duplo-ai-claude-sync-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  withEnv(t, { CLAUDE_CONFIG_DIR: path.join(root, 'claude') });
+  const declDir = path.join(root, 'ai.d');
+  const agentOptionsFile = path.join(root, 'claude.json');
+  fs.mkdirSync(declDir);
+  fs.writeFileSync(agentOptionsFile, JSON.stringify({ plugins: [BY_NAME], marketplaces: [OFFICIAL] }));
+  fs.writeFileSync(path.join(declDir, 'atlassian.json'), JSON.stringify({
+    feature: 'atlassian',
+    plugins: [{ agents: ['claude'], plugin: 'atlassian', marketplace: OFFICIAL }],
+    mcp: { atlassian: { type: 'http', url: 'https://mcp.atlassian.com/v2/mcp' } },
+  }));
+  const fx = { adapter: claude, declDir, agentOptionsFile };
+
+  const first = sync('claude', fx);
+  assert.equal(first.failed, 0, first.lines.join('\n'));
+
+  // atlassian's `ai` option turned off: its declaration is gone.
+  fs.rmSync(path.join(declDir, 'atlassian.json'));
+  fake.clearCalls();
+  const second = sync('claude', fx);
+  assert.equal(second.failed, 0, second.lines.join('\n'));
+  assert.ok(second.lines.includes(`claude: kept plugin atlassian@${OFFICIAL} (still desired as ${BY_NAME})`),
+    second.lines.join('\n'));
+  assert.deepEqual(writes(fake.calls()), []);
+  assert.deepEqual(fake.state().plugins, [{ id: BY_NAME, scope: 'user' }]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(claude.stateFile(), 'utf8')).plugins,
+    [{ plugin: 'atlassian', marketplace: 'claude-plugins-official' }]);
+});
+
+test('claude adapter: names and sources starting with "-" are refused without calling claude', (t) => {
+  const fake = fakeClaude(t, { marketplaces: [OFFICIAL_ENTRY] });
+  const results = [
+    claude.addMarketplace('--help'),
+    claude.removeMarketplace('-x'),
+    claude.installPlugin({ agents: ['claude'], plugin: '-h', marketplace: OFFICIAL }),
+    claude.installPlugin({ agents: ['claude'], plugin: 'x', marketplace: '--scope=project' }),
+    claude.removePlugin({ id: '-h@x', plugin: '-h', marketplace: 'x' }),
+    claude.addMcp('-s', { type: 'http', url: 'https://example.com/mcp' }),
+    claude.removeMcp('--all'),
+  ];
+  for (const result of results) {
+    assert.equal(result.ok, false);
+    assert.match(result.message, /must not start with "-"/);
+  }
+  assert.deepEqual(writes(fake.calls()), []);
+});
+
+test('claude adapter: removePlugin finds a plugin whose marketplace was removed by its name', (t) => {
+  const fake = fakeClaude(t, {
+    marketplaces: [{ name: 'acme-tools', source: 'git', url: 'https://git.example.com/acme/tools.git' }],
+    plugins: [
+      { id: 'atlassian@claude-plugins-official', scope: 'user' },
+      { id: 'atlassian@acme-tools', scope: 'user' },
+      { id: 'cc-plugin-verbs@builtin', scope: 'user' },
+    ],
+  });
+
+  const result = claude.removePlugin({ id: `atlassian@${OFFICIAL}`, plugin: 'atlassian', marketplace: OFFICIAL });
+  assert.equal(result.ok, true, result.message);
+  assert.deepEqual(writes(fake.calls()), [['plugin', 'uninstall', 'atlassian@claude-plugins-official', '--scope', 'user']]);
+
+  fake.clearCalls();
+  const builtin = claude.removePlugin({ id: 'cc-plugin-verbs@gone/market', plugin: 'cc-plugin-verbs', marketplace: 'gone/market' });
+  assert.equal(builtin.ok, true);
+  assert.equal(builtin.message, 'already removed');
+  assert.deepEqual(writes(fake.calls()), []);
+});

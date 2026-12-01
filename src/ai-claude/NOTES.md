@@ -21,14 +21,14 @@ With your own plugins:
   "features": {
     "ghcr.io/duplocloud/devcontainers/ai-claude:2": {
       "marketplaces": "anthropics/claude-plugins-official,acme/claude-tools",
-      "plugins": "atlassian@claude-plugins-official,review@acme-tools"
+      "plugins": "atlassian@anthropics/claude-plugins-official,review@acme/claude-tools"
     }
   }
 }
 ```
 
 - `marketplaces`: comma-separated marketplace sources, `owner/repo` or a git URL. Each is added with `claude plugin marketplace add <source> --scope user`.
-- `plugins`: comma-separated `name@marketplace`, where `marketplace` is the marketplace's name as Claude lists it (`claude plugin marketplace list`) or its source. Each is installed with `claude plugin install --scope user`.
+- `plugins`: comma-separated `name@marketplace`. Prefer the marketplace's source (`atlassian@anthropics/claude-plugins-official`), the form feature declarations use, and list that source in `marketplaces` too. The marketplace's name as Claude lists it (`atlassian@claude-plugins-official`) also works. Each is installed with `claude plugin install <name>@<marketplace name> --scope user`.
 
 The options are written to `/usr/local/share/duplocloud/ai-agents/claude.json` at build time and applied by `duplo-ai sync claude` when the container is created.
 
@@ -39,7 +39,9 @@ Tool features with an `ai` option write a declaration to `/usr/local/share/duplo
 - A declared plugin is installed at user scope after its marketplace is added. When a feature declares a plugin for Claude, its MCP server comes from the plugin and is not registered separately.
 - Otherwise each declared MCP server is added with `claude mcp add-json <name> <json> --scope user`. Header and `env` values that reference an environment variable (`Bearer ${MCP_GITHUB_TOKEN}`) are stored as written; Claude Code expands them when it connects, so set the variable in your environment (for example with `remoteEnv`).
 
-`duplo-ai` records what it installed in `${CLAUDE_CONFIG_DIR:-~/.claude}/duplocloud-ai-state.json` and removes only those entries when they are no longer declared. Plugins, marketplaces and MCP servers you added yourself are never changed. See the [`ai` feature](https://github.com/duplocloud/devcontainers/tree/main/src/ai) for the declaration format and the full ownership rules.
+When the same plugin is wanted under both forms and one goes away, it stays installed (`kept plugin … (still desired as …)`).
+
+`duplo-ai` records what it installed in `${CLAUDE_CONFIG_DIR:-~/.claude}/duplocloud-ai-state.json` and removes only those entries when they are no longer declared. Plugins, marketplaces and MCP servers you added yourself are never changed. A marketplace `duplo-ai` added is removed with `claude plugin marketplace remove <name>`, which removes it from every scope (user, project and local settings), unless an installed plugin still uses it. See the [`ai` feature](https://github.com/duplocloud/devcontainers/tree/main/src/ai) for the declaration format and the full ownership rules.
 
 Run a sync by hand at any time:
 

@@ -17,6 +17,12 @@ function isString(value) {
   return typeof value === 'string' && value.length > 0;
 }
 
+// Names and sources end up as arguments to an agent CLI, where a leading
+// "-" would be read as an option.
+function startsWithDash(value) {
+  return typeof value === 'string' && value.startsWith('-');
+}
+
 function isStringMap(value) {
   return isObject(value) && Object.values(value).every((v) => typeof v === 'string');
 }
@@ -30,8 +36,13 @@ function checkPluginRef(ref, where) {
   const bySource = ref.source !== undefined;
   const byMarketplace = ref.plugin !== undefined || ref.marketplace !== undefined;
   if (bySource && byMarketplace) return `${where} needs either source, or plugin and marketplace, not both`;
-  if (bySource) return isString(ref.source) ? null : `${where}.source must be a non-empty string`;
+  if (bySource) {
+    if (!isString(ref.source)) return `${where}.source must be a non-empty string`;
+    return startsWithDash(ref.source) ? `${where}.source must not start with "-"` : null;
+  }
   if (!isString(ref.plugin) || !isString(ref.marketplace)) return `${where} needs plugin and marketplace strings, or a source`;
+  if (startsWithDash(ref.plugin)) return `${where}.plugin must not start with "-"`;
+  if (startsWithDash(ref.marketplace)) return `${where}.marketplace must not start with "-"`;
   return null;
 }
 
@@ -67,6 +78,7 @@ function checkDeclaration(decl) {
   if (decl.mcp !== undefined) {
     if (!isObject(decl.mcp)) return 'mcp must be an object of servers';
     for (const [name, server] of Object.entries(decl.mcp)) {
+      if (startsWithDash(name)) return `mcp server name ${JSON.stringify(name)} must not start with "-"`;
       const problem = checkMcpServer(server, `mcp.${name}`);
       if (problem) return problem;
     }
@@ -130,6 +142,10 @@ function loadAgentOptions(file) {
         errors.push(`${file}: ${key} entry ${JSON.stringify(entry)} must be a non-empty string`);
       } else if (key === 'plugins' && !/^[^@\s]+@\S+$/.test(entry)) {
         errors.push(`${file}: plugin ${JSON.stringify(entry)} must look like name@marketplace`);
+      } else if (key === 'plugins' && /^-|@-/.test(entry)) {
+        errors.push(`${file}: plugin ${JSON.stringify(entry)}: name and marketplace must not start with "-"`);
+      } else if (startsWithDash(entry)) {
+        errors.push(`${file}: marketplace ${JSON.stringify(entry)} must not start with "-"`);
       } else {
         options[key].push(entry);
       }

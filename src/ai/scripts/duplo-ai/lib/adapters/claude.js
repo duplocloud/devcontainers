@@ -9,6 +9,7 @@
 //   removeMarketplace   claude plugin marketplace remove <name>
 //   installPlugin       claude plugin install <plugin>@<marketplace name> --scope user
 //   removePlugin        claude plugin uninstall <plugin>@<marketplace name> --scope user
+//   resolvePlugin       (lists only) the installed "<plugin>@<marketplace name>"
 //   addMcp              claude mcp add-json <name> <json> --scope user
 //   removeMcp           claude mcp remove <name> --scope user
 //
@@ -23,6 +24,10 @@
 //
 // `marketplace remove` runs without --scope: with --scope user Claude only
 // drops the settings entry and keeps the marketplace registered.
+//
+// List output that is not the expected JSON array is an error, never "nothing
+// installed": reading it as empty would make duplo-ai install over, and then
+// own, what the user already has.
 
 const os = require('node:os');
 const path = require('node:path');
@@ -60,26 +65,50 @@ function result(res) {
   return res.ok ? { ok: true, message: '' } : { ok: false, message: summary(res) };
 }
 
-function json(args) {
-  const res = run(args);
-  if (!res.ok) throw new Error(`claude ${args.join(' ')} failed: ${summary(res)}`);
+// Runs a list command and returns its JSON array, each entry an object with
+// a string `key`. Anything else throws.
+function list(args, key) {
+  const command = `claude ${args.join(' ')}`;
+  const res = run(args, QUICK);
+  if (!res.ok) throw new Error(`${command} failed: ${summary(res)}`);
+  let parsed;
   try {
-    return JSON.parse(res.stdout);
+    parsed = JSON.parse(res.stdout);
   } catch (err) {
-    throw new Error(`claude ${args.join(' ')} printed invalid JSON: ${err.message}`);
+    throw new Error(`${command} printed invalid JSON: ${err.message}`);
   }
+  if (!Array.isArray(parsed)) throw new Error(`${command} output is not a JSON array`);
+  for (const entry of parsed) {
+    if (entry === null || typeof entry !== 'object' || typeof entry[key] !== 'string') {
+      throw new Error(`${command} output has an entry without a string "${key}"`);
+    }
+  }
+  return parsed;
 }
 
 // [{ name, source: "github", repo } | { name, source: "git" | "url", url } | ...]
 function marketplaces() {
-  const list = json(['plugin', 'marketplace', 'list', '--json']);
-  return Array.isArray(list) ? list.filter((m) => m && typeof m.name === 'string') : [];
+  return list(['plugin', 'marketplace', 'list', '--json'], 'name');
 }
 
 // [{ id: "<plugin>@<marketplace name>", scope, ... }]
 function plugins() {
-  const list = json(['plugin', 'list', '--json']);
-  return Array.isArray(list) ? list.filter((p) => p && typeof p.id === 'string') : [];
+  return list(['plugin', 'list', '--json'], 'id');
+}
+
+// Values become CLI arguments; a leading "-" would be read as an option.
+function dashed(...values) {
+  const bad = values.find((v) => typeof v === 'string' && v.startsWith('-'));
+  return bad === undefined ? null : { ok: false, message: `${JSON.stringify(bad)} must not start with "-"` };
+}
+
+// Runs fn, turning a throw (an unreadable list, say) into a failed result.
+function guard(fn) {
+  try {
+    return fn();
+  } catch (err) {
+    return { ok: false, message: err.message };
+  }
 }
 
 // Every identifier a marketplace may be declared by: its name and source.
@@ -102,6 +131,26 @@ function findMarketplace(list, ref) {
 function splitId(id) {
   const at = id.lastIndexOf('@');
   return at === -1 ? { plugin: id, marketplace: '' } : { plugin: id.slice(0, at), marketplace: id.slice(at + 1) };
+}
+
+// Installed entries a { plugin, marketplace } ref refers to. With the
+// marketplace registered that is "<plugin>@<its name>". Without it (the user
+// removed the marketplace) the ref can still match by plugin name an
+// installed plugin whose marketplace is no longer registered; built-ins never
+// match.
+function locate(ref, markets, installed) {
+  const market = findMarketplace(markets, ref.marketplace);
+  if (market) return installed.filter((p) => p.id === `${ref.plugin}@${market.name}`);
+  const registered = new Set(markets.map((m) => m.name));
+  return installed.filter((p) => {
+    const { plugin, marketplace } = splitId(p.id);
+    if (plugin !== ref.plugin || marketplace === 'builtin') return false;
+    return marketplace === ref.marketplace || !registered.has(marketplace);
+  });
+}
+
+function uniqueIds(entries) {
+  return [...new Set(entries.map((p) => p.id))];
 }
 
 // Server names from `claude mcp list`. Each server is one line,
@@ -152,39 +201,54 @@ const claude = {
   },
 
   addMarketplace(src) {
-    return result(run(['plugin', 'marketplace', 'add', src, '--scope', 'user']));
+    return dashed(src) || result(run(['plugin', 'marketplace', 'add', src, '--scope', 'user']));
   },
 
   removeMarketplace(src) {
-    const market = findMarketplace(marketplaces(), src);
-    if (!market) return { ok: true, message: 'already removed' };
-    const user = plugins().find((p) => splitId(p.id).marketplace === market.name);
-    if (user) return { ok: true, message: `kept: still used by ${user.id}` };
-    return result(run(['plugin', 'marketplace', 'remove', market.name]));
+    return dashed(src) || guard(() => {
+      const market = findMarketplace(marketplaces(), src);
+      if (!market) return { ok: true, message: 'already removed' };
+      const user = plugins().find((p) => splitId(p.id).marketplace === market.name);
+      if (user) return { ok: true, message: `kept: still used by ${user.id}` };
+      return result(run(['plugin', 'marketplace', 'remove', market.name]));
+    });
   },
 
   installPlugin(ref) {
     if (ref.source !== undefined) {
       return { ok: false, message: 'Claude installs plugins from a marketplace; declare plugin and marketplace instead of source' };
     }
-    const market = findMarketplace(marketplaces(), ref.marketplace);
-    const id = `${ref.plugin}@${market ? market.name : ref.marketplace}`;
-    return result(run(['plugin', 'install', id, '--scope', 'user']));
+    return dashed(ref.plugin, ref.marketplace) || guard(() => {
+      const market = findMarketplace(marketplaces(), ref.marketplace);
+      const id = `${ref.plugin}@${market ? market.name : ref.marketplace}`;
+      return result(run(['plugin', 'install', id, '--scope', 'user']));
+    });
   },
 
   removePlugin(ref) {
     if (ref.source !== undefined) return { ok: true, message: 'not installed: Claude has no source plugins' };
-    const market = findMarketplace(marketplaces(), ref.marketplace);
-    const id = `${ref.plugin}@${market ? market.name : ref.marketplace}`;
-    if (!plugins().some((p) => p.id === id && p.scope === 'user')) return { ok: true, message: 'already removed' };
-    return result(run(['plugin', 'uninstall', id, '--scope', 'user']));
+    return dashed(ref.plugin, ref.marketplace) || guard(() => {
+      const ids = uniqueIds(locate(ref, marketplaces(), plugins()).filter((p) => p.scope === 'user'));
+      if (ids.length === 0) return { ok: true, message: 'already removed' };
+      if (ids.length > 1) return { ok: false, message: `ambiguous: installed as ${ids.join(', ')}` };
+      return result(run(['plugin', 'uninstall', ids[0], '--scope', 'user']));
+    });
+  },
+
+  // Throws when the lists cannot be read (sync then keeps the plugin owned).
+  resolvePlugin(ref) {
+    if (ref.source !== undefined) return null;
+    const ids = uniqueIds(locate(ref, marketplaces(), plugins()));
+    return ids.length === 1 ? ids[0] : null;
   },
 
   addMcp(name, server) {
-    return result(run(['mcp', 'add-json', name, JSON.stringify(server), '--scope', 'user'], QUICK));
+    return dashed(name) || result(run(['mcp', 'add-json', name, JSON.stringify(server), '--scope', 'user'], QUICK));
   },
 
   removeMcp(name) {
+    const refused = dashed(name);
+    if (refused) return refused;
     const res = run(['mcp', 'remove', name, '--scope', 'user'], QUICK);
     if (!res.ok && /No MCP server named/.test(res.output)) return { ok: true, message: 'already removed' };
     return result(res);

@@ -104,6 +104,28 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
     return result.ok;
   }
 
+  // stillDesired(ref) -> { as } | { error } | {}
+  // With adapter.resolvePlugin (optional), a plugin about to be removed that
+  // resolves to the same installed plugin as a desired ref is kept.
+  let desiredIds = null;
+  function stillDesired(ref) {
+    if (typeof adapter.resolvePlugin !== 'function') return {};
+    try {
+      if (!desiredIds) {
+        const ids = new Map();
+        for (const want of desired.plugins) {
+          const id = adapter.resolvePlugin(want);
+          if (id && !ids.has(id)) ids.set(id, pluginId(want));
+        }
+        desiredIds = ids;
+      }
+      const id = adapter.resolvePlugin(ref);
+      return id && desiredIds.has(id) ? { as: desiredIds.get(id) } : {};
+    } catch (err) {
+      return { error: err.message };
+    }
+  }
+
   // With any invalid input we cannot tell "no longer declared" from "failed
   // to load", so nothing is removed this run. Adds still happen.
   const pruning = loadErrors.length === 0;
@@ -112,9 +134,22 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
   // Removals first, so a changed mcp server (in both remove and add) is
   // removed before it is added back.
   const removedMcp = new Set();
+  let pluginRemovalFailed = false;
   if (pruning) {
     for (const ref of remove.plugins) {
-      run(REMOVE, `plugin ${ref.id}`, () => adapter.removePlugin(ref), () => owned.plugins.delete(ref.id));
+      const keep = stillDesired(ref);
+      if (keep.error) {
+        pluginRemovalFailed = true;
+        fail(`failed to remove plugin ${ref.id}: cannot resolve it: ${keep.error}`);
+      } else if (keep.as) {
+        // The same installed plugin is still wanted under another identifier
+        // (by marketplace name instead of source, say), so it stays installed
+        // and duplo-ai stops owning this identifier.
+        owned.plugins.delete(ref.id);
+        say(`kept plugin ${ref.id} (still desired as ${keep.as})`);
+      } else if (!run(REMOVE, `plugin ${ref.id}`, () => adapter.removePlugin(ref), () => owned.plugins.delete(ref.id))) {
+        pluginRemovalFailed = true;
+      }
     }
     for (const name of remove.mcp) {
       run(REMOVE, `mcp ${name}`, () => adapter.removeMcp(name), () => {
@@ -142,8 +177,15 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
 
   // removeMarketplace is optional. Without it a stale marketplace stays
   // registered and stays owned, so a later adapter can still prune it.
+  // After a failed plugin removal no marketplace is removed: that plugin may
+  // come from it, and the adapter would otherwise keep the marketplace for it
+  // and release ownership. Both stay owned and are retried next sync.
   if (pruning && typeof adapter.removeMarketplace === 'function') {
     for (const src of remove.marketplaces) {
+      if (pluginRemovalFailed) {
+        say(`not removing marketplace ${src}: a plugin removal failed; retrying next sync`);
+        continue;
+      }
       run(REMOVE, `marketplace ${src}`, () => adapter.removeMarketplace(src), () => owned.marketplaces.delete(src));
     }
   }

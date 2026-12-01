@@ -5,7 +5,7 @@ echo "Installing Claude Code..."
 
 FEATURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 USER_NAME="${_REMOTE_USER:-root}"
-USER_HOME="${_REMOTE_USER_HOME:-/root}"
+USER_HOME="${_REMOTE_USER_HOME:-$(getent passwd "${USER_NAME}" | cut -d: -f6)}"
 CLAUDE_PLUGINS="${PLUGINS:-}"
 CLAUDE_MARKETPLACES="${MARKETPLACES:-}"
 AGENTS_DIR="/usr/local/share/duplocloud/ai-agents"

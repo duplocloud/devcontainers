@@ -17,7 +17,9 @@ const OFFICIAL = 'anthropics/claude-plugins-official';
 // In-memory agent. `fail` holds operation keys ("plugin:<id>", "mcp:<name>",
 // "marketplace:<src>", and "-..." for removals) that return ok: false. Tests
 // may push to adapter.fail between runs.
-function fakeAdapter(root, { name = 'fake', expandsEnv = true, available = true, existing = {}, fail = [] } = {}) {
+// `resolve` (optional) maps plugin ids to the canonical id resolvePlugin
+// returns; with it the adapter has resolvePlugin, without it it has none.
+function fakeAdapter(root, { name = 'fake', expandsEnv = true, available = true, existing = {}, fail = [], resolve } = {}) {
   const have = {
     marketplaces: new Set(existing.marketplaces || []),
     plugins: new Set(existing.plugins || []),
@@ -53,6 +55,13 @@ function fakeAdapter(root, { name = 'fake', expandsEnv = true, available = true,
     addMcp: (n, server) => op(`mcp:${n}`, () => have.mcp.set(n, server)),
     removeMcp: (n) => op(`-mcp:${n}`, () => have.mcp.delete(n)),
     removeMarketplace: (src) => op(`-marketplace:${src}`, () => have.marketplaces.delete(src)),
+    ...(resolve ? {
+      resolvePlugin: (ref) => {
+        const id = ref.source || `${ref.plugin}@${ref.marketplace}`;
+        if (resolve[id] instanceof Error) throw resolve[id];
+        return resolve[id] || null;
+      },
+    } : {}),
   };
 }
 
@@ -349,7 +358,8 @@ test('sync: failed removals keep ownership in state', (t) => {
   adapter.fail.push('-mcp:github', '-plugin:review@acme', '-marketplace:acme/tools');
 
   const report = sync('fake', { adapter, ...fx });
-  assert.equal(report.failed, 3);
+  // The marketplace is not tried while a plugin removal failed (see below).
+  assert.equal(report.failed, 2);
   assert.equal(report.changed, 0);
   const state = readState(adapter);
   assert.deepEqual(Object.keys(state.mcp), ['github']);
@@ -438,4 +448,88 @@ test('cli: --version and --help via the executable', () => {
   const help = spawnSync(process.execPath, [BIN, '--help'], { encoding: 'utf8' });
   assert.equal(help.status, 0);
   assert.match(help.stdout, /Usage: duplo-ai/);
+});
+
+test('sync: failed marketplace removal keeps ownership', (t) => {
+  const fx = fixture(t, { options: { plugins: [], marketplaces: ['acme/tools'] } });
+  const adapter = fakeAdapter(fx.root);
+  sync('fake', { adapter, ...fx });
+  writeOptions(fx, { plugins: [], marketplaces: [] });
+  adapter.fail.push('-marketplace:acme/tools');
+
+  const report = sync('fake', { adapter, ...fx });
+  assert.equal(report.failed, 1);
+  assert.deepEqual(readState(adapter).marketplaces, ['acme/tools']);
+});
+
+test('sync: no marketplace is removed while a plugin removal failed; both stay owned', (t) => {
+  const fx = fixture(t, { options: { plugins: ['review@acme/tools'], marketplaces: ['acme/tools'] } });
+  const adapter = fakeAdapter(fx.root);
+  sync('fake', { adapter, ...fx });
+  writeOptions(fx, { plugins: [], marketplaces: [] });
+  adapter.fail.push('-plugin:review@acme/tools');
+  adapter.calls.length = 0;
+
+  const report = sync('fake', { adapter, ...fx });
+  assert.equal(report.failed, 1);
+  assert.deepEqual(adapter.calls, ['-plugin:review@acme/tools']);
+  assert.ok(report.lines.includes('fake: not removing marketplace acme/tools: a plugin removal failed; retrying next sync'),
+    report.lines.join('\n'));
+  const state = readState(adapter);
+  assert.deepEqual(state.marketplaces, ['acme/tools']);
+  assert.deepEqual(state.plugins.map(pluginId), ['review@acme/tools']);
+
+  adapter.fail.length = 0;
+  const retry = sync('fake', { adapter, ...fx });
+  assert.equal(retry.failed, 0, retry.lines.join('\n'));
+  assert.deepEqual(readState(adapter).marketplaces, []);
+});
+
+test('sync: a removal that resolvePlugin maps to a still-desired plugin is kept and released', (t) => {
+  const BY_NAME = 'atlassian@claude-plugins-official';
+  const fx = fixture(t, {
+    declarations: { atlassian: DECLS.atlassian },
+    options: { plugins: [BY_NAME], marketplaces: [] },
+  });
+  const adapter = fakeAdapter(fx.root, {
+    name: 'claude',
+    resolve: { [BY_NAME]: BY_NAME, [`atlassian@${OFFICIAL}`]: BY_NAME, 'other@x': 'other@x' },
+  });
+  sync('claude', { adapter, ...fx });
+  assert.deepEqual(readState(adapter).plugins.map(pluginId), [`atlassian@${OFFICIAL}`, BY_NAME]);
+  fs.rmSync(path.join(fx.declDir, 'atlassian.json'));
+  adapter.calls.length = 0;
+
+  const report = sync('claude', { adapter, ...fx });
+  assert.equal(report.failed, 0, report.lines.join('\n'));
+  assert.ok(!adapter.calls.some((c) => c.startsWith('-plugin:')), adapter.calls.join(','));
+  assert.ok(report.lines.includes(`claude: kept plugin atlassian@${OFFICIAL} (still desired as ${BY_NAME})`),
+    report.lines.join('\n'));
+  assert.deepEqual(readState(adapter).plugins.map(pluginId), [BY_NAME]);
+});
+
+test('sync: a removal resolvePlugin maps elsewhere (or to null) is removed', (t) => {
+  const fx = fixture(t, { options: { plugins: ['a@m', 'b@m'], marketplaces: [] } });
+  const adapter = fakeAdapter(fx.root, { resolve: { 'a@m': 'a@m', 'b@m': null } });
+  sync('fake', { adapter, ...fx });
+  writeOptions(fx, { plugins: ['a@m'], marketplaces: [] });
+  adapter.calls.length = 0;
+
+  const report = sync('fake', { adapter, ...fx });
+  assert.equal(report.failed, 0);
+  assert.deepEqual(adapter.calls, ['-plugin:b@m']);
+});
+
+test('sync: resolvePlugin throwing fails that removal and keeps ownership', (t) => {
+  const fx = fixture(t, { options: { plugins: ['a@m', 'b@m'], marketplaces: [] } });
+  const adapter = fakeAdapter(fx.root, { resolve: { 'a@m': 'a@m', 'b@m': new Error('list exploded') } });
+  sync('fake', { adapter, ...fx });
+  writeOptions(fx, { plugins: ['a@m'], marketplaces: [] });
+  adapter.calls.length = 0;
+
+  const report = sync('fake', { adapter, ...fx });
+  assert.equal(report.failed, 1);
+  assert.deepEqual(adapter.calls, []);
+  assert.ok(report.lines.includes('fake: failed to remove plugin b@m: cannot resolve it: list exploded'), report.lines.join('\n'));
+  assert.deepEqual(readState(adapter).plugins.map(pluginId), ['a@m', 'b@m']);
 });

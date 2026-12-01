@@ -16,5 +16,22 @@
         "version": "2.100.0"
       }
     }
+  },
+  "with_ai": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "ai": {},
+      "git": {},
+      "github": {}
+    }
+  },
+  "ai_disabled": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "git": {},
+      "github": {
+        "ai": false
+      }
+    }
   }
 }

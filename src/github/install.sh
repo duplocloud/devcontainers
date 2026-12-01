@@ -124,6 +124,32 @@ else
   exit 1
 fi
 
+# Write the agent-neutral AI declaration read by `duplo-ai sync`.
+function write_declaration()
+{
+  local dir="/usr/local/share/duplocloud/ai.d"
+  mkdir -p "${dir}"
+  chmod 755 "${dir}"
+  # Quoted delimiter: ${MCP_GITHUB_TOKEN} must stay literal for the agent to expand at runtime.
+  cat <<'JSON' > "${dir}/github.json"
+{
+  "feature": "github",
+  "mcp": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": { "Authorization": "Bearer ${MCP_GITHUB_TOKEN}" }
+    }
+  }
+}
+JSON
+  chmod 644 "${dir}/github.json"
+}
+
+if [ "${AI:-true}" = "true" ]; then
+  write_declaration
+fi
+
 # Install GitHub Copilot CLI if option is enabled
 if [ "${INSTALLCOPILOT}" = "true" ]; then
   bash "${FEATURE_DIR}/install-copilot.sh"

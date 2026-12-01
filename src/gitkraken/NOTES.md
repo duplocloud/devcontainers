@@ -83,14 +83,29 @@ GitLens supercharges Git inside VS Code, providing:
 
 The extension is automatically installed in VS Code when using this feature.
 
+## AI declaration
+
+With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/gitkraken.json`.
+
+> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
+
+Agent features read it through `duplo-ai sync`:
+
+- Claude installs GitKraken's official [`gitkraken` plugin](https://github.com/gitkraken/claude-plugin) from the `anthropics/claude-plugins-official` marketplace. The plugin runs `npx -y @gitkraken/gk mcp --plugin --host=claude` itself.
+- Codex and Antigravity have no plugin entry, so they get a stdio MCP server running `gk mcp` from the binary this feature installs.
+
+The feature does not depend on `ai` or any agent. Set `"ai": false` to skip it.
+
 ## Platform Support
 
 The GitKraken CLI supports:
 - **Architectures**: amd64, arm64, 386
 - **Operating Systems**: Linux, macOS
 
-## References
+## Links
 
 - [GitKraken CLI Documentation](https://www.gitkraken.com/cli)
 - [GitLens Extension](https://marketplace.visualstudio.com/items?itemName=eamodio.gitlens)
 - [GitKraken Website](https://www.gitkraken.com/gitlens)
+- [GitKraken CLI repository and releases](https://github.com/gitkraken/gk-cli)
+- [GitKraken Claude plugin](https://github.com/gitkraken/claude-plugin)

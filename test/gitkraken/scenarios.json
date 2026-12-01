@@ -1,0 +1,17 @@
+{
+  "with_ai": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "ai": {},
+      "gitkraken": {}
+    }
+  },
+  "ai_disabled": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "gitkraken": {
+        "ai": false
+      }
+    }
+  }
+}

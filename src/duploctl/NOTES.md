@@ -52,6 +52,19 @@ If Python is not available, the feature downloads and installs a prebuilt binary
 
 Choose the binary installation method if your container doesn't include Python or if you prefer a self-contained executable.
 
+## AI declaration
+
+With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/duploctl.json`.
+
+> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
+
+Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync` and register a stdio MCP server that runs `duploctl mcp`. It uses the `duploctl` on the `PATH`, so the agent needs your DuploCloud credentials in its environment the same way the CLI does. The feature does not depend on `ai` or any agent. Set `"ai": false` to skip it.
+
 ## References 
 
 - [Duploctl JIT update_aws_config](https://cli.duplocloud.com/Jit/#duplo_resource.jit.DuploJit.update_aws_config) - Documentation for auto-configuring AWS CLI with JIT credentials
+
+## Links
+
+- [duploctl documentation](https://cli.duplocloud.com/)
+- [duploctl repository and releases](https://github.com/duplocloud/duploctl)

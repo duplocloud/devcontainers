@@ -16,4 +16,13 @@ check "gh version" gh --version
 check "gh newer than old pin" bash -c "v=\$(gh --version | head -1 | awk '{print \$3}'); [ \"\$(printf '%s\n' 2.106.0 \"\$v\" | sort -V | head -1)\" = 2.106.0 ]"
 
 # Report results
+
+DECL=/usr/local/share/duplocloud/ai.d/github.json
+# Node is not in the base image; with_ai.sh parses the JSON properly.
+check "declaration exists" test -f "${DECL}"
+check "declaration is world readable" bash -c "[ \"\$(stat -c %a ${DECL})\" = 644 ]"
+check "ai.d is world readable" bash -c "[ \"\$(stat -c %a /usr/local/share/duplocloud/ai.d)\" = 755 ]"
+check "declaration names the MCP url" grep -q '"url": "https://api.githubcopilot.com/mcp/"' "${DECL}"
+check "token reference is literal" grep -qF '${MCP_GITHUB_TOKEN}' "${DECL}"
+
 reportResults

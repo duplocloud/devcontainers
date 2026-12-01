@@ -14,5 +14,20 @@
         "version": "latest"
       }
     }
+  },
+  "with_ai": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "ai": {},
+      "duploctl": {}
+    }
+  },
+  "ai_disabled": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "duploctl": {
+        "ai": false
+      }
+    }
   }
 }

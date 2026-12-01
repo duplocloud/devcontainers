@@ -73,10 +73,30 @@ install_binary() {
   chmod +x "$BIN_DIR/duploctl"
 }
 
+# Write the agent-neutral AI declaration read by `duplo-ai sync`.
+function write_declaration()
+{
+  local dir="/usr/local/share/duplocloud/ai.d"
+  mkdir -p "${dir}"
+  chmod 755 "${dir}"
+  cat <<'JSON' > "${dir}/duploctl.json"
+{
+  "feature": "duploctl",
+  "mcp": {
+    "duploctl": { "type": "stdio", "command": "duploctl", "args": ["mcp"] }
+  }
+}
+JSON
+  chmod 644 "${dir}/duploctl.json"
+}
+
 echo "Installing duploctl..."
 if has_pip; then
   install_with_pip
 else
   install_binary
+fi
+if [ "${AI:-true}" = "true" ]; then
+  write_declaration
 fi
 echo "Done."

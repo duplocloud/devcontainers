@@ -1,13 +1,11 @@
 {
-  "with_skills": {
+  "with_plugins": {
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
     "features": {
       "ai-claude": {
-        "skills": "tf-module"
+        "plugins": "atlassian@claude-plugins-official",
+        "marketplaces": "anthropics/claude-plugins-official"
       }
-    },
-    "remoteEnv": {
-      "GITHUB_TOKEN": "${localEnv:GITHUB_TOKEN}"
     }
   }
 }

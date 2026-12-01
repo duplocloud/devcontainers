@@ -34,6 +34,7 @@ jobs:
         - ai-claude
         - ai-codex
         - ai-gemini
+        - atlassian
         - aws-cli
         - direnv
         - duploctl
@@ -70,6 +71,7 @@ jobs:
           - ai-claude
           - ai-codex
           - ai-gemini
+          - atlassian
           - aws-cli
           - duploctl
           - gcloud-cli

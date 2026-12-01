@@ -1,0 +1,26 @@
+{
+  "name": "Atlassian",
+  "id": "atlassian",
+  "version": "1.0.0",
+  "description": "Installs the Atlassian CLI (acli) and the Atlassian VS Code extension, and declares the Atlassian plugin and MCP server for AI agents",
+  "documentationURL": "https://github.com/duplocloud/devcontainers/tree/main/src/atlassian",
+  "options": {
+    "version": {
+      "type": "string",
+      "default": "latest",
+      "description": "Atlassian CLI (acli) version to install, or latest"
+    },
+    "ai": {
+      "type": "boolean",
+      "default": true,
+      "description": "Write an AI declaration (plugin and MCP server) that agent features install via duplo-ai sync"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "Atlassian.atlascode"
+      ]
+    }
+  }
+}

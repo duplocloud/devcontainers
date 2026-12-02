@@ -1,13 +1,23 @@
 {
   "id": "ai-gemini",
-  "version": "1.0.3",
-  "name": "Gemini CLI AI",
-  "description": "Google's Gemini CLI with VS Code integration and skills support",
+  "version": "2.0.0",
+  "name": "Gemini CLI and Antigravity CLI AI",
+  "description": "Google's Gemini CLI and Antigravity CLI (agy) with VS Code integration, plus the plugins and MCP servers other features declare",
   "options": {
-    "skills": {
+    "antigravity": {
+      "type": "boolean",
+      "default": true,
+      "description": "Install the Antigravity CLI (agy) and sync declared plugins and MCP servers into it. Turn off to keep only Gemini CLI"
+    },
+    "plugins": {
       "type": "string",
       "default": "",
-      "description": "Comma-separated list of skills to install (e.g., 'tf-module,api-design')"
+      "description": "Comma-separated Antigravity plugins to install, as name@marketplace (e.g. 'firebase@antigravity-plugins-official'; marketplace installs need an agy sign-in)"
+    },
+    "marketplaces": {
+      "type": "string",
+      "default": "",
+      "description": "Comma-separated plugin marketplaces. agy cannot add marketplaces: only its built-in antigravity-plugins-official and antigravity-plugins-partners work"
     }
   },
   "customizations": {
@@ -18,7 +28,10 @@
     }
   },
   "dependsOn": {
-    "ghcr.io/duplocloud/devcontainers/ai:1": {}
+    "ghcr.io/duplocloud/devcontainers/ai:2": {}
   },
+  "installsAfter": [
+    "ghcr.io/devcontainers/features/common-utils"
+  ],
   "onCreateCommand": "bash /usr/local/share/ai-gemini-on-create.sh"
 }

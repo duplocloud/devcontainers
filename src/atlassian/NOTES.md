@@ -8,13 +8,13 @@ A specific `version` such as `1.3.41` installs the apt package `acli=1.3.41~*`. 
 
 With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/atlassian.json`.
 
-> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
+> Status: `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity) consume this declaration through `duplo-ai sync`.
 
 Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync`:
 
 - Claude installs the `atlassian` plugin from the official `anthropics/claude-plugins-official` marketplace.
-- Antigravity installs the plugin from `https://github.com/atlassian/atlassian-mcp-server`.
-- Agents with no plugin entry (Codex) get the MCP server `https://mcp.atlassian.com/v2/mcp` registered directly.
+- Antigravity installs the plugin from `https://github.com/atlassian/atlassian-mcp-server` (15 Atlassian skills) **and** gets the MCP server `https://mcp.atlassian.com/v2/mcp` registered directly. The repository's MCP config is in Claude Code's format, which Antigravity does not load, so its plugin entry says `"includesMcp": false`.
+- Agents with no plugin entry (Codex) get the MCP server registered directly.
 
 The feature does not depend on `ai` or any agent. Without an agent feature the file is unused. Set `"ai": false` to skip it.
 

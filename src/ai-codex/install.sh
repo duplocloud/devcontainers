@@ -1,52 +1,54 @@
 #!/usr/bin/env bash
 set -e
 
-echo "Installing OpenAI Codex AI..."
-echo "================================================"
+echo "Installing OpenAI Codex..."
 
-# Install Codex CLI globally
-echo ""
-echo "Step 1: Installing @openai/codex globally..."
+FEATURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CODEX_PLUGINS="${PLUGINS:-}"
+CODEX_MARKETPLACES="${MARKETPLACES:-}"
+AGENTS_DIR="/usr/local/share/duplocloud/ai-agents"
+
+# Print a comma-separated list as a JSON array of trimmed, non-empty strings.
+function json_array() # $1=comma-separated list
+{
+  local items=()
+  local item
+  local out=""
+  IFS=',' read -ra items <<< "$1"
+  for item in "${items[@]}"; do
+    item="${item#"${item%%[![:space:]]*}"}"
+    item="${item%"${item##*[![:space:]]}"}"
+    [ -n "${item}" ] || continue
+    item="${item//\\/\\\\}"
+    item="${item//\"/\\\"}"
+    out+="${out:+, }\"${item}\""
+  done
+  echo "[${out}]"
+}
+
+# Write the agent options read by `duplo-ai sync codex`.
+function write_agent_options()
+{
+  install -d -m 755 "${AGENTS_DIR}"
+  cat <<JSON > "${AGENTS_DIR}/codex.json"
+{
+  "plugins": $(json_array "${CODEX_PLUGINS}"),
+  "marketplaces": $(json_array "${CODEX_MARKETPLACES}")
+}
+JSON
+  chmod 644 "${AGENTS_DIR}/codex.json"
+}
+
+# Codex stays on npm; the ai feature (a dependency) provides Node.js 22+.
 npm install -g @openai/codex
-echo "✓ npm install complete"
-
-# Verify installation
-echo ""
-echo "Step 2: Verifying Codex CLI installation..."
-if command -v codex &> /dev/null; then
-  echo "✓ codex command found in PATH"
-  CODEX_VERSION=$(codex --version 2>&1 || echo "version check failed")
-  echo "Version: ${CODEX_VERSION}"
-  echo "Location: $(which codex)"
-else
-  echo "⚠ WARNING: Codex CLI installation could not be verified"
-  echo "Command not found in PATH"
+if ! command -v codex > /dev/null 2>&1; then
+  echo "ERROR: codex is not on PATH after install" >&2
+  exit 1
 fi
 
-# Copy on-create script to shared location
-echo ""
-echo "Step 3: Setting up on-create hook..."
-FEATURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-echo "Copying on-create script to /usr/local/share/ai-codex-on-create.sh"
-cp "${FEATURE_DIR}/on-create.sh" /usr/local/share/ai-codex-on-create.sh
-chmod +x /usr/local/share/ai-codex-on-create.sh
-echo "✓ On-create hook configured"
+write_agent_options
 
-# Save feature options to config file for use during onCreate lifecycle hook
-echo ""
-echo "Step 4: Saving feature configuration..."
-mkdir -p /usr/local/etc
-cat <<EOF > /usr/local/etc/ai-codex-feature.conf
-SKILLS="${SKILLS:-}"
-EOF
-chmod 644 /usr/local/etc/ai-codex-feature.conf
-echo "Config file: /usr/local/etc/ai-codex-feature.conf"
-echo "Skills option: '${SKILLS:-<none>}'"
-echo "✓ Configuration saved"
+# The on-create hook runs `duplo-ai sync codex` as the remote user.
+install -m 755 "${FEATURE_DIR}/on-create.sh" /usr/local/share/ai-codex-on-create.sh
 
-echo ""
-echo "================================================"
-echo "✓ OpenAI Codex AI installed successfully!"
-echo "================================================"
-echo ""
-echo "Note: Skills will be installed during container creation (on-create hook)"
+echo "Codex $(codex --version) installed at $(command -v codex)"

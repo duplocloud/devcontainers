@@ -1,13 +1,26 @@
 {
-  "with_skills": {
+  "antigravity_disabled": {
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
     "features": {
       "ai-gemini": {
-        "skills": "tf-module"
+        "antigravity": false
       }
-    },
-    "remoteEnv": {
-      "GITHUB_TOKEN": "${localEnv:GITHUB_TOKEN}"
+    }
+  },
+  "with_plugins": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "ai-gemini": {
+        "plugins": "firebase@antigravity-plugins-official",
+        "marketplaces": "antigravity-plugins-official"
+      }
+    }
+  },
+  "with_atlassian": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "atlassian": {},
+      "ai-gemini": {}
     }
   }
 }

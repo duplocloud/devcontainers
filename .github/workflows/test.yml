@@ -73,16 +73,13 @@ jobs:
           - ai-codex
           - ai-gemini
           - atlassian
-          - aws-cli
           - duploctl
-          - gcloud-cli
-          - git
           - github
+          - gitkraken
           - gitlab
           - kubernetes
           - onepassword-cli
           - openvpn
-          - terraform
     steps:
       - uses: actions/checkout@v7
 

@@ -1,4 +1,4 @@
-# OpenVPN CLI Feature
+## OpenVPN CLI Feature
 
 ## Required Configuration
 
@@ -40,3 +40,9 @@ You can customize this location using the `configDir` option:
 ```
 
 This is useful when you need to store configuration in a specific location for persistence or access control reasons.
+
+## Links
+
+- [OpenVPN community resources](https://openvpn.net/community-resources/)
+- [OpenVPN repository](https://github.com/OpenVPN/openvpn)
+- [Universal TUN/TAP device driver](https://www.kernel.org/doc/html/latest/networking/tuntap.html)

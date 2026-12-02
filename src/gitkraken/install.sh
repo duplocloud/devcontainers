@@ -105,4 +105,28 @@ else
   exit 1
 fi
 
+# Write the agent-neutral AI declaration read by `duplo-ai sync`.
+function write_declaration()
+{
+  local dir="/usr/local/share/duplocloud/ai.d"
+  mkdir -p "${dir}"
+  chmod 755 "${dir}"
+  cat <<'JSON' > "${dir}/gitkraken.json"
+{
+  "feature": "gitkraken",
+  "plugins": [
+    { "agents": ["claude"], "plugin": "gitkraken", "marketplace": "anthropics/claude-plugins-official" }
+  ],
+  "mcp": {
+    "gitkraken": { "type": "stdio", "command": "gk", "args": ["mcp"] }
+  }
+}
+JSON
+  chmod 644 "${dir}/gitkraken.json"
+}
+
+if [ "${AI:-true}" = "true" ]; then
+  write_declaration
+fi
+
 echo "GitKraken feature installed successfully!"

@@ -13,5 +13,6 @@ check "declaration is world readable" bash -c "[ \"\$(stat -c %a ${DECL})\" = 64
 check "ai.d is world readable" bash -c "[ \"\$(stat -c %a /usr/local/share/duplocloud/ai.d)\" = 755 ]"
 # Node is not in the base image; with_ai.sh parses the JSON properly.
 check "declaration names the MCP url" grep -q '"url": "https://mcp.atlassian.com/v2/mcp"' "${DECL}"
+check "antigravity plugin does not carry the MCP server" grep -q '"source": "https://github.com/atlassian/atlassian-mcp-server", "includesMcp": false' "${DECL}"
 
 reportResults

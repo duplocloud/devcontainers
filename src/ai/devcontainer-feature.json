@@ -1,6 +1,6 @@
 {
   "id": "ai",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "name": "AI Base",
   "description": "Base for the AI agent features: Node.js 22+ and duplo-ai, which syncs feature-declared plugins and MCP servers into agents",
   "options": {},

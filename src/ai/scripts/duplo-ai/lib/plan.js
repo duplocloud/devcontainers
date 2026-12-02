@@ -48,7 +48,9 @@ function mcpFingerprint(server) {
 // desiredFor(agent, declarations, agentOptions) -> Desired
 // Per declaration: if any plugin ref lists the agent, those plugins are
 // desired and the declaration's mcp is skipped for this agent (the plugin
-// carries it). Otherwise every mcp server is desired. A plugin ref's
+// carries it), unless every such ref says includesMcp: false (the plugin
+// brings no MCP server for this agent), in which case the mcp servers are
+// desired as well. With no ref for the agent every mcp server is desired. A plugin ref's
 // marketplace is desired too, so it can be installed. On an mcp name clash
 // the later declaration (by file name) wins.
 function desiredFor(agent, declarations, agentOptions) {
@@ -65,10 +67,7 @@ function desiredFor(agent, declarations, agentOptions) {
 
   for (const decl of declarations) {
     const refs = (decl.plugins || []).filter((ref) => ref.agents.includes(agent));
-    if (refs.length === 0) {
-      Object.assign(mcp, decl.mcp || {});
-      continue;
-    }
+    if (refs.every((ref) => ref.includesMcp === false)) Object.assign(mcp, decl.mcp || {});
     for (const ref of refs) {
       if (ref.marketplace !== undefined) marketplaces.add(ref.marketplace);
       if (!plugins.has(pluginId(ref))) plugins.set(pluginId(ref), ref);

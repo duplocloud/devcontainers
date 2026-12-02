@@ -89,7 +89,10 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
 
   function run(verb, what, fn, onOk) {
     const result = attempt(fn);
-    if (result.ok && verb === REMOVE && /^kept:/.test(result.message || '')) {
+    if (result.ok && result.owned === false) {
+      // The agent already had it (the user's own): fine, but never ours to prune.
+      say(`${what} already present; not taking ownership`);
+    } else if (result.ok && verb === REMOVE && /^kept:/.test(result.message || '')) {
       // The adapter declined to remove it (a user plugin still uses it), so it
       // stays registered and duplo-ai just stops owning it.
       onOk();
@@ -104,6 +107,31 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
     return result.ok;
   }
 
+  // stillDesired(ref) -> { as, want } | { error } | {}
+  // With adapter.resolvePlugin (optional), a plugin about to be removed that
+  // resolves to the same installed plugin as a desired ref (`want`, whose
+  // identifier is `as`) is kept.
+  let desiredIds = null;
+  function stillDesired(ref) {
+    if (typeof adapter.resolvePlugin !== 'function') return {};
+    try {
+      if (!desiredIds) {
+        const ids = new Map();
+        for (const want of desired.plugins) {
+          const id = adapter.resolvePlugin(want);
+          if (id && !ids.has(id)) ids.set(id, want);
+        }
+        desiredIds = ids;
+      }
+      const id = adapter.resolvePlugin(ref);
+      if (!id || !desiredIds.has(id)) return {};
+      const want = desiredIds.get(id);
+      return { as: pluginId(want), want };
+    } catch (err) {
+      return { error: err.message };
+    }
+  }
+
   // With any invalid input we cannot tell "no longer declared" from "failed
   // to load", so nothing is removed this run. Adds still happen.
   const pruning = loadErrors.length === 0;
@@ -112,9 +140,24 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
   // Removals first, so a changed mcp server (in both remove and add) is
   // removed before it is added back.
   const removedMcp = new Set();
+  let pluginRemovalFailed = false;
   if (pruning) {
     for (const ref of remove.plugins) {
-      run(REMOVE, `plugin ${ref.id}`, () => adapter.removePlugin(ref), () => owned.plugins.delete(ref.id));
+      const keep = stillDesired(ref);
+      if (keep.error) {
+        pluginRemovalFailed = true;
+        fail(`failed to remove plugin ${ref.id}: cannot resolve it: ${keep.error}`);
+      } else if (keep.as) {
+        // The same installed plugin is still wanted under another identifier
+        // (by marketplace name instead of source, say), so it stays installed
+        // and ownership moves to that identifier: duplo-ai installed it, so
+        // it is pruned once that identifier stops being desired too.
+        owned.plugins.delete(ref.id);
+        owned.plugins.set(keep.as, pluginKey(keep.want));
+        say(`kept plugin ${ref.id} (still desired as ${keep.as})`);
+      } else if (!run(REMOVE, `plugin ${ref.id}`, () => adapter.removePlugin(ref), () => owned.plugins.delete(ref.id))) {
+        pluginRemovalFailed = true;
+      }
     }
     for (const name of remove.mcp) {
       run(REMOVE, `mcp ${name}`, () => adapter.removeMcp(name), () => {
@@ -142,8 +185,15 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
 
   // removeMarketplace is optional. Without it a stale marketplace stays
   // registered and stays owned, so a later adapter can still prune it.
+  // After a failed plugin removal no marketplace is removed: that plugin may
+  // come from it, and the adapter would otherwise keep the marketplace for it
+  // and release ownership. Both stay owned and are retried next sync.
   if (pruning && typeof adapter.removeMarketplace === 'function') {
     for (const src of remove.marketplaces) {
+      if (pluginRemovalFailed) {
+        say(`not removing marketplace ${src}: a plugin removal failed; retrying next sync`);
+        continue;
+      }
       run(REMOVE, `marketplace ${src}`, () => adapter.removeMarketplace(src), () => owned.marketplaces.delete(src));
     }
   }

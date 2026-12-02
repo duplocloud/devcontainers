@@ -124,21 +124,35 @@ else
   exit 1
 fi
 
+# Write the agent-neutral AI declaration read by `duplo-ai sync`.
+function write_declaration()
+{
+  local dir="/usr/local/share/duplocloud/ai.d"
+  mkdir -p "${dir}"
+  chmod 755 "${dir}"
+  # Quoted delimiter: ${MCP_GITHUB_TOKEN} must stay literal for the agent to expand at runtime.
+  cat <<'JSON' > "${dir}/github.json"
+{
+  "feature": "github",
+  "mcp": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": { "Authorization": "Bearer ${MCP_GITHUB_TOKEN}" }
+    }
+  }
+}
+JSON
+  chmod 644 "${dir}/github.json"
+}
+
+if [ "${AI:-true}" = "true" ]; then
+  write_declaration
+fi
+
 # Install GitHub Copilot CLI if option is enabled
 if [ "${INSTALLCOPILOT}" = "true" ]; then
   bash "${FEATURE_DIR}/install-copilot.sh"
 fi
-
-# Copy on-create script to shared location
-cp "${FEATURE_DIR}/on-create.sh" /usr/local/share/github-on-create.sh
-chmod 755 /usr/local/share/github-on-create.sh
-
-# Save feature options to config file for use during onCreate lifecycle hook
-mkdir -p /usr/local/etc
-cat <<EOF > /usr/local/etc/github-feature.conf
-INSTALLCOPILOT="${INSTALLCOPILOT:-false}"
-SKILLS="${SKILLS:-}"
-EOF
-chmod 644 /usr/local/etc/github-feature.conf
 
 echo "GitHub CLI feature installed successfully!"

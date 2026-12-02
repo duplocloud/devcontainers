@@ -74,3 +74,46 @@ test('loadAgentOptions: missing file is empty options; bad entries are errors', 
   assert.equal(errors.length, 1);
   assert.match(errors[0], /no-marketplace/);
 });
+
+test('loadDeclarations: names and sources starting with "-" are rejected', (t) => {
+  const dir = tmpdir(t);
+  write(dir, 'a.json', { feature: 'a', plugins: [{ agents: ['claude'], plugin: '-h', marketplace: 'acme/tools' }] });
+  write(dir, 'b.json', { feature: 'b', plugins: [{ agents: ['claude'], plugin: 'x', marketplace: '--help' }] });
+  write(dir, 'c.json', { feature: 'c', plugins: [{ agents: ['claude'], source: '--scope=project' }] });
+  write(dir, 'd.json', { feature: 'd', mcp: { '-s': { type: 'http', url: 'https://example.com/mcp' } } });
+  write(dir, 'ok.json', GOOD);
+
+  const { declarations, errors } = loadDeclarations(dir);
+  assert.deepEqual(declarations.map((d) => d.feature), ['atlassian']);
+  assert.deepEqual(errors.map((e) => path.basename(e.split(':')[0])), ['a.json', 'b.json', 'c.json', 'd.json']);
+  for (const error of errors) assert.match(error, /must not start with "-"/);
+});
+
+test('loadAgentOptions: plugins and marketplaces starting with "-" are errors', (t) => {
+  const dir = tmpdir(t);
+  write(dir, 'claude.json', {
+    plugins: ['-h@x', 'x@-y', 'good@acme/tools'],
+    marketplaces: ['--scope', 'acme/tools'],
+  });
+  const { options, errors } = loadAgentOptions(path.join(dir, 'claude.json'));
+  assert.deepEqual(options, { plugins: ['good@acme/tools'], marketplaces: ['acme/tools'] });
+  assert.equal(errors.length, 3);
+  assert.match(errors.join('\n'), /-h@x/);
+  assert.match(errors.join('\n'), /x@-y/);
+  assert.match(errors.join('\n'), /--scope/);
+});
+
+test('loadDeclarations: includesMcp must be a boolean when present', (t) => {
+  const dir = tmpdir(t);
+  const ref = (includesMcp) => ({ agents: ['antigravity'], source: 'https://github.com/atlassian/atlassian-mcp-server', includesMcp });
+  write(dir, 'a-false.json', { feature: 'a', plugins: [ref(false)] });
+  write(dir, 'b-true.json', { feature: 'b', plugins: [ref(true)] });
+  write(dir, 'c-string.json', { feature: 'c', plugins: [ref('false')] });
+  write(dir, 'd-null.json', { feature: 'd', plugins: [ref(null)] });
+  write(dir, 'e-number.json', { feature: 'e', plugins: [{ agents: ['claude'], plugin: 'x', marketplace: 'y', includesMcp: 0 }] });
+
+  const { declarations, errors } = loadDeclarations(dir);
+  assert.deepEqual(declarations.map((d) => d.feature), ['a', 'b']);
+  assert.equal(errors.length, 3);
+  for (const error of errors) assert.match(error, /plugins\[0\]\.includesMcp must be true or false/);
+});

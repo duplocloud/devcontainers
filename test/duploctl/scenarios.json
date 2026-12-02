@@ -14,5 +14,34 @@
         "version": "latest"
       }
     }
+  },
+  "with_ai": {
+    "image": "mcr.microsoft.com/devcontainers/python:3",
+    "features": {
+      "ai": {},
+      "duploctl": {}
+    }
+  },
+  "ai_disabled": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "features": {
+      "duploctl": {
+        "ai": false
+      }
+    }
+  },
+  "pinned_on_python": {
+    "image": "mcr.microsoft.com/devcontainers/python:3",
+    "features": {
+      "duploctl": {
+        "version": "v0.3.8"
+      }
+    }
+  },
+  "binary_latest_ai_default": {
+    "image": "debian:13",
+    "features": {
+      "duploctl": {}
+    }
   }
 }

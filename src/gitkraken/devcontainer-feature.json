@@ -1,7 +1,7 @@
 {
   "name": "GitKraken",
   "id": "gitkraken",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Installs GitKraken CLI (gk) and GitLens VS Code extension for enhanced git operations",
   "documentationURL": "https://github.com/duplocloud/devcontainers/tree/main/src/gitkraken",
   "options": {
@@ -9,6 +9,11 @@
       "type": "string",
       "default": "latest",
       "description": "GitKraken CLI version to install, or latest"
+    },
+    "ai": {
+      "type": "boolean",
+      "default": true,
+      "description": "Write an AI declaration (plugin and MCP server) that agent features install via duplo-ai sync"
     }
   },
   "customizations": {

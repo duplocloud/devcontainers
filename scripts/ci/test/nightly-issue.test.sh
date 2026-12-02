@@ -12,7 +12,7 @@ ln -s "$ROOT/test/_fakes/recorder.sh" "$TMP/bin/gh"
 export PATH="$TMP/bin:$PATH"
 export FAKE_LOG="$TMP/log"
 export FAKE_RESPONSES="$TMP/responses"
-LIST_KEY="$("$TMP/bin/gh" --key issue list --label ci-nightly --state open --json number --jq '.[0].number')"
+LIST_KEY="$("$TMP/bin/gh" --key issue list --label ci-nightly --state open --json number --jq '.[].number')"
 
 # $1=open issue number (empty for none), $2=state, sets RC and resets the log
 function nightly() {
@@ -51,6 +51,15 @@ assert_rc "ok/none list" 0 has "issue list --label ci-nightly"
 
 nightly null success
 assert_eq "null-as-none calls" 1 "$(calls | wc -l | tr -d ' ')"
+
+nightly "$(printf '15\n12\n')" failure
+assert_rc "dup fail comments oldest" 0 has "issue comment 12 --body"
+assert_rc "dup fail no comment on newer" 0 lacks "issue comment 15"
+assert_rc "dup fail no create" 0 lacks "issue create"
+
+nightly "$(printf '15\n12\n')" success
+assert_rc "dup ok closes newer" 0 has "issue close 15 --comment"
+assert_rc "dup ok closes oldest" 0 has "issue close 12 --comment"
 
 nightly "" bogus
 assert_eq "bad state rc" 2 "$RC"

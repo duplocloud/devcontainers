@@ -13,7 +13,7 @@ permissions:
 # Never gates Release. A failure opens or updates the ci-nightly issue; the
 # next green run closes it. Runs are queued, never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -31,7 +31,7 @@ jobs:
       run: |
         json="$(scripts/ci/changed-features --all)"
         echo "$json"
-        jq -e '(.install|type=="array") and (.scenarios|type=="array")' <<<"$json" >/dev/null || { echo "features: malformed changed-features output: $json" >&2; exit 1; }
+        jq -e '(.install|type=="array") and (.scenarios|type=="array") and (.install|length) > 0 and (.scenarios|length) > 0' <<<"$json" >/dev/null || { echo "features: empty or malformed changed-features --all output: $json" >&2; exit 1; }
         {
           echo "install=$(jq -c .install <<<"$json")"
           echo "scenarios=$(jq -c .scenarios <<<"$json")"
@@ -39,7 +39,6 @@ jobs:
 
   wide:
     needs: features
-    if: needs.features.outputs.install != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -67,7 +66,6 @@ jobs:
 
   arm64-install:
     needs: features
-    if: needs.features.outputs.install != '[]'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     strategy:
@@ -94,7 +92,6 @@ jobs:
 
   arm64-scenarios:
     needs: features
-    if: needs.features.outputs.scenarios != '[]'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     strategy:
@@ -127,6 +124,10 @@ jobs:
     permissions:
       issues: write
       contents: read
+    # Serialize across SHAs so two failing runs cannot both create the issue
+    concurrency:
+      group: ci-nightly-issue
+      cancel-in-progress: false
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -137,6 +138,10 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
       run: |
+        if jq -e 'any(.[]; .result == "cancelled") and all(.[]; .result != "failure")' <<<"$NEEDS" >/dev/null; then
+          echo "run was cancelled; leaving the ci-nightly issue untouched"
+          exit 1
+        fi
         if scripts/ci/needs-ok <<<"$NEEDS"; then result=success; else result=failure; fi
         scripts/ci/nightly-issue "$result" "$RUN_URL"
         [ "$result" = success ] || exit 1

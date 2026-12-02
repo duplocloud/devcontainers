@@ -12,17 +12,26 @@ if { [ "$STATE" != success ] && [ "$STATE" != failure ]; } || [ -z "$RUN_URL" ];
   exit 2
 fi
 
-NUMBER="$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number')"
-# an empty list may print as "null" depending on the gh version
-[ "$NUMBER" != null ] || NUMBER=""
+# gh lists newest first, so the last number is the oldest open issue.
+mapfile -t NUMBERS < <(gh issue list --label "$LABEL" --state open --json number --jq '.[].number')
+OLDEST=""
+for n in "${NUMBERS[@]}"; do
+  # an empty list may print as "null" depending on the gh version
+  [ -n "$n" ] && [ "$n" != null ] && OLDEST="$n"
+done
 
 if [ "$STATE" = failure ]; then
   gh label create "$LABEL" --color B60205 --description "Nightly CI is failing" --force
-  if [ -n "$NUMBER" ]; then
-    gh issue comment "$NUMBER" --body "Still failing: ${RUN_URL}"
+  # With duplicates open, comment on the oldest only.
+  if [ -n "$OLDEST" ]; then
+    gh issue comment "$OLDEST" --body "Still failing: ${RUN_URL}"
   else
     gh issue create --title "Nightly CI failing" --label "$LABEL" --body "Nightly run failed: ${RUN_URL}"
   fi
-elif [ -n "$NUMBER" ]; then
-  gh issue close "$NUMBER" --comment "Passing again: ${RUN_URL}"
+else
+  # Close every open one so duplicates self-heal.
+  for n in "${NUMBERS[@]}"; do
+    [ -n "$n" ] && [ "$n" != null ] || continue
+    gh issue close "$n" --comment "Passing again: ${RUN_URL}"
+  done
 fi

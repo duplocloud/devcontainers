@@ -1,0 +1,12 @@
+{
+  "compose_jit_offline": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "duploctl": {},
+      "kubernetes": {},
+      "aws-cli": {
+        "jit": false
+      }
+    }
+  }
+}

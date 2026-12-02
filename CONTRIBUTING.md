@@ -66,6 +66,8 @@ Every changed feature bumps `version` in its `devcontainer-feature.json`:
 - **minor**: adding an option
 - **patch**: a fix
 
+Documentation-only changes (`NOTES.md`) do not bump the feature version.
+
 Tool versions inside a feature are controlled by its `version` option, which defaults to `latest` and is resolved at install time (see `resolve_latest_tag` in `src/github/install.sh`). Dependabot keeps the GitHub Actions and devcontainer dependencies current.
 
 ## Releasing

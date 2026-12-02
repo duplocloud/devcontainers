@@ -66,6 +66,7 @@ Docker-outside-of-Docker caveat: `docker exec` can drop output on a slow check, 
 ## Versions
 
 - Every changed feature bumps `version` in its `devcontainer-feature.json`. Removing or renaming an option is a major bump, adding an option is minor, a fix is patch.
+- Documentation-only changes (`NOTES.md`) do not bump the feature version.
 - Do not make a feature `dependsOn` another at `:latest`; pin the major, for example `ghcr.io/duplocloud/devcontainers/ai:2`. No feature depends on `:latest` now. `ai-claude`, `ai-codex` and `ai-gemini` depend on `ai:2`; tool features such as `github` do not depend on `ai` at all.
 - Tool versions: features that install a tool expose a `version` option defaulting to `latest`. `latest` is resolved at install time from the GitHub `/releases/latest` redirect (see `resolve_latest_tag` in `src/github/install.sh`), not hardcoded.
 - Prefer depending on an upstream devcontainer feature through `dependsOn` over installing the tool yourself (see `aws-cli`, `terraform`, `git`). Users then pin a version by adding the upstream feature to their own `devcontainer.json`.

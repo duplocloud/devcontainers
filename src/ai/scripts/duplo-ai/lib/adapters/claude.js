@@ -6,6 +6,7 @@
 //                       claude plugin list --json
 //                       claude mcp list            (text; no --json option)
 //   addMarketplace      claude plugin marketplace add <source> --scope user
+//                       (owned: false when its name was already listed)
 //   removeMarketplace   claude plugin marketplace remove <name>
 //   installPlugin       claude plugin install <plugin>@<marketplace name> --scope user
 //   removePlugin        claude plugin uninstall <plugin>@<marketplace name> --scope user
@@ -111,15 +112,28 @@ function guard(fn) {
   }
 }
 
+// The owner/repo of a GitHub https, ssh or git URL (with or without .git),
+// or null.
+function githubRepo(url) {
+  const bare = url.replace(/\.git$/, '');
+  const match = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([^/]+\/[^/]+?)$/.exec(bare);
+  return match ? match[1] : null;
+}
+
 // Every identifier a marketplace may be declared by: its name and source.
+// A git URL is also known without .git and, on GitHub, as owner/repo, so a
+// marketplace the user added by URL matches a declaration by owner/repo (and
+// is never added again and taken over).
 function aliases(market) {
   const names = [market.name];
-  for (const key of ['repo', 'url', 'path']) {
-    if (typeof market[key] === 'string' && market[key]) names.push(market[key]);
+  if (typeof market.path === 'string' && market.path) names.push(market.path);
+  let repo = market.source === 'github' && typeof market.repo === 'string' && market.repo ? market.repo : null;
+  if (typeof market.url === 'string' && market.url) {
+    const bare = market.url.replace(/\.git$/, '');
+    names.push(market.url, bare, `${bare}.git`);
+    repo = repo || githubRepo(market.url);
   }
-  if (market.source === 'github' && typeof market.repo === 'string') {
-    names.push(`https://github.com/${market.repo}`, `https://github.com/${market.repo}.git`);
-  }
+  if (repo) names.push(repo, `https://github.com/${repo}`, `https://github.com/${repo}.git`);
   return [...new Set(names)];
 }
 
@@ -200,8 +214,20 @@ const claude = {
     };
   },
 
+  // Claude reports success when the marketplace is already registered, so
+  // the names listed before and after the add tell whether it added one.
+  // When it did not, the marketplace was already there (added by the user,
+  // perhaps from another form of its source) and is never duplo-ai's.
   addMarketplace(src) {
-    return dashed(src) || result(run(['plugin', 'marketplace', 'add', src, '--scope', 'user']));
+    return dashed(src) || guard(() => {
+      const before = new Set(marketplaces().map((m) => m.name));
+      const res = run(['plugin', 'marketplace', 'add', src, '--scope', 'user']);
+      if (!res.ok) return result(res);
+      const after = marketplaces();
+      const market = findMarketplace(after, src);
+      const added = market ? !before.has(market.name) : after.some((m) => !before.has(m.name));
+      return added ? { ok: true, message: '' } : { ok: true, owned: false, message: 'already added' };
+    });
   },
 
   removeMarketplace(src) {

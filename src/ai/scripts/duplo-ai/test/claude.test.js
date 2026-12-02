@@ -219,6 +219,68 @@ test('claude adapter: addMarketplace calls plugin marketplace add <src> --scope 
   assert.deepEqual(writes(fake.calls()), [['plugin', 'marketplace', 'add', OFFICIAL, '--scope', 'user']]);
 });
 
+test('claude adapter: a marketplace added by git URL is also known by its GitHub owner/repo', (t) => {
+  fakeClaude(t, {
+    marketplaces: [
+      { name: 'tools', source: 'git', url: 'https://github.com/acme/tools.git' },
+      { name: 'other', source: 'git', url: 'git@github.com:acme/other.git' },
+      { name: 'third', source: 'git', url: 'ssh://git@github.com/acme/third' },
+      { name: 'elsewhere', source: 'git', url: 'https://git.example.com/acme/elsewhere.git' },
+    ],
+    plugins: [{ id: 'review@tools', scope: 'user' }],
+  });
+
+  const have = claude.existing();
+  for (const id of [
+    'acme/tools', 'https://github.com/acme/tools', 'https://github.com/acme/tools.git',
+    'acme/other', 'git@github.com:acme/other', 'git@github.com:acme/other.git',
+    'acme/third', 'ssh://git@github.com/acme/third.git',
+    'https://git.example.com/acme/elsewhere',
+  ]) {
+    assert.ok(have.marketplaces.includes(id), `marketplaces should include ${id}: ${have.marketplaces}`);
+  }
+  assert.ok(!have.marketplaces.includes('acme/elsewhere'), have.marketplaces.join(','));
+  assert.ok(have.plugins.includes('review@acme/tools'), have.plugins.join(','));
+});
+
+test('claude adapter: addMarketplace does not take ownership of a marketplace already listed', (t) => {
+  const fake = fakeClaude(t, {
+    marketplaces: [{ name: 'tools', source: 'git', url: 'https://git.example.com/acme/tools.git' }],
+  });
+  const existing = claude.addMarketplace('acme/tools');
+  assert.equal(existing.ok, true, existing.message);
+  assert.equal(existing.owned, false);
+
+  const fresh = claude.addMarketplace(OFFICIAL);
+  assert.equal(fresh.ok, true, fresh.message);
+  assert.notEqual(fresh.owned, false);
+  assert.deepEqual(writes(fake.calls()), [
+    ['plugin', 'marketplace', 'add', 'acme/tools', '--scope', 'user'],
+    ['plugin', 'marketplace', 'add', OFFICIAL, '--scope', 'user'],
+  ]);
+});
+
+test('claude adapter: sync never owns or removes a marketplace the user added by git URL', (t) => {
+  const USER_MARKET = { name: 'tools', source: 'git', url: 'https://github.com/acme/tools.git' };
+  const fake = fakeClaude(t, { marketplaces: [USER_MARKET] });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'duplo-ai-claude-sync-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  withEnv(t, { CLAUDE_CONFIG_DIR: path.join(root, 'claude') });
+  const agentOptionsFile = path.join(root, 'claude.json');
+  const fx = { adapter: claude, declDir: path.join(root, 'ai.d'), agentOptionsFile };
+
+  fs.writeFileSync(agentOptionsFile, JSON.stringify({ plugins: [], marketplaces: ['acme/tools'] }));
+  const first = sync('claude', fx);
+  assert.equal(first.failed, 0, first.lines.join('\n'));
+  assert.deepEqual(writes(fake.calls()), []);
+
+  fs.writeFileSync(agentOptionsFile, JSON.stringify({ plugins: [], marketplaces: [] }));
+  const second = sync('claude', fx);
+  assert.equal(second.failed, 0, second.lines.join('\n'));
+  assert.deepEqual(writes(fake.calls()), []);
+  assert.deepEqual(fake.state().marketplaces, [USER_MARKET]);
+});
+
 test('claude adapter: a failing command returns ok false with its output', (t) => {
   fakeClaude(t, { fail: ['plugin marketplace add'] });
   const result = claude.addMarketplace(OFFICIAL);

@@ -105,7 +105,7 @@ It holds names and fingerprints only, never server config or secret values. On e
 - Only successful operations are recorded. A failed install is retried on the next sync, and a failed removal stays owned and is retried.
 - A missing state file means `duplo-ai` owns nothing. A corrupt one is reported and treated the same way.
 
-Entries are matched by identifier: the source for marketplaces, the server name for MCP, and for plugins `name@marketplace` (marketplace exactly as declared) or the source URL for `source` plugins. When an agent can tell that two identifiers are the same installed plugin (`atlassian@claude-plugins-official` and `atlassian@anthropics/claude-plugins-official` for Claude), removing one while the other is still desired keeps the plugin and only releases ownership of the old identifier. After a failed plugin removal no marketplace is removed that run.
+Entries are matched by identifier: the source for marketplaces, the server name for MCP, and for plugins `name@marketplace` (marketplace exactly as declared) or the source URL for `source` plugins. When an agent can tell that two identifiers are the same installed plugin (`atlassian@claude-plugins-official` and `atlassian@anthropics/claude-plugins-official` for Claude), removing one while the other is still desired keeps the plugin and moves ownership to the identifier that is still desired, so the plugin is removed once that one stops being desired too. After a failed plugin removal no marketplace is removed that run.
 
 ## Commands
 

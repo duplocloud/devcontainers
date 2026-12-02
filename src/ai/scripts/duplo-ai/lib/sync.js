@@ -107,9 +107,10 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
     return result.ok;
   }
 
-  // stillDesired(ref) -> { as } | { error } | {}
+  // stillDesired(ref) -> { as, want } | { error } | {}
   // With adapter.resolvePlugin (optional), a plugin about to be removed that
-  // resolves to the same installed plugin as a desired ref is kept.
+  // resolves to the same installed plugin as a desired ref (`want`, whose
+  // identifier is `as`) is kept.
   let desiredIds = null;
   function stillDesired(ref) {
     if (typeof adapter.resolvePlugin !== 'function') return {};
@@ -118,12 +119,14 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
         const ids = new Map();
         for (const want of desired.plugins) {
           const id = adapter.resolvePlugin(want);
-          if (id && !ids.has(id)) ids.set(id, pluginId(want));
+          if (id && !ids.has(id)) ids.set(id, want);
         }
         desiredIds = ids;
       }
       const id = adapter.resolvePlugin(ref);
-      return id && desiredIds.has(id) ? { as: desiredIds.get(id) } : {};
+      if (!id || !desiredIds.has(id)) return {};
+      const want = desiredIds.get(id);
+      return { as: pluginId(want), want };
     } catch (err) {
       return { error: err.message };
     }
@@ -147,8 +150,10 @@ function sync(agent, { adapter, declDir, agentOptionsFile }) {
       } else if (keep.as) {
         // The same installed plugin is still wanted under another identifier
         // (by marketplace name instead of source, say), so it stays installed
-        // and duplo-ai stops owning this identifier.
+        // and ownership moves to that identifier: duplo-ai installed it, so
+        // it is pruned once that identifier stops being desired too.
         owned.plugins.delete(ref.id);
+        owned.plugins.set(keep.as, pluginKey(keep.want));
         say(`kept plugin ${ref.id} (still desired as ${keep.as})`);
       } else if (!run(REMOVE, `plugin ${ref.id}`, () => adapter.removePlugin(ref), () => owned.plugins.delete(ref.id))) {
         pluginRemovalFailed = true;

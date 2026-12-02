@@ -508,6 +508,38 @@ test('sync: a removal that resolvePlugin maps to a still-desired plugin is kept 
   assert.deepEqual(readState(adapter).plugins.map(pluginId), [BY_NAME]);
 });
 
+test('sync: a kept plugin moves ownership to the still-desired identifier and is pruned once that goes too', (t) => {
+  const BY_NAME = 'atlassian@claude-plugins-official';
+  const fx = fixture(t, { declarations: { atlassian: DECLS.atlassian } });
+  const adapter = fakeAdapter(fx.root, {
+    name: 'claude',
+    resolve: { [BY_NAME]: BY_NAME, [`atlassian@${OFFICIAL}`]: BY_NAME },
+  });
+  const first = sync('claude', { adapter, ...fx });
+  assert.equal(first.failed, 0, first.lines.join('\n'));
+  assert.deepEqual(readState(adapter).plugins.map(pluginId), [`atlassian@${OFFICIAL}`]);
+
+  // The agent lists the installed plugin under both identifiers, so asking
+  // for it by name installs nothing and owns nothing new.
+  adapter.have.plugins.add(BY_NAME);
+  writeOptions(fx, { plugins: [BY_NAME], marketplaces: [] });
+  fs.rmSync(path.join(fx.declDir, 'atlassian.json'));
+  adapter.calls.length = 0;
+  const second = sync('claude', { adapter, ...fx });
+  assert.equal(second.failed, 0, second.lines.join('\n'));
+  assert.ok(!adapter.calls.some((c) => c.includes('plugin:')), adapter.calls.join(','));
+  assert.ok(second.lines.includes(`claude: kept plugin atlassian@${OFFICIAL} (still desired as ${BY_NAME})`),
+    second.lines.join('\n'));
+  assert.deepEqual(readState(adapter).plugins, [{ plugin: 'atlassian', marketplace: 'claude-plugins-official' }]);
+
+  writeOptions(fx, { plugins: [], marketplaces: [] });
+  adapter.calls.length = 0;
+  const third = sync('claude', { adapter, ...fx });
+  assert.equal(third.failed, 0, third.lines.join('\n'));
+  assert.deepEqual(adapter.calls.filter((c) => c.includes('plugin:')), [`-plugin:${BY_NAME}`]);
+  assert.deepEqual(readState(adapter).plugins, []);
+});
+
 test('sync: a removal resolvePlugin maps elsewhere (or to null) is removed', (t) => {
   const fx = fixture(t, { options: { plugins: ['a@m', 'b@m'], marketplaces: [] } });
   const adapter = fakeAdapter(fx.root, { resolve: { 'a@m': 'a@m', 'b@m': null } });

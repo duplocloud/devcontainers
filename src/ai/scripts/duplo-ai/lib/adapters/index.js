@@ -43,8 +43,8 @@
 // "atlassian@anthropics/claude-plugins-official" from a declaration. Before
 // removing an owned plugin, duplo-ai resolves it and every desired ref; when
 // it resolves to the same non-null id as a desired ref it is not removed,
-// duplo-ai drops ownership of that identifier and reports
-// "kept plugin <id> (still desired as <other>)". A throw fails that removal
+// ownership moves from that identifier to the desired one, and duplo-ai
+// reports "kept plugin <id> (still desired as <other>)". A throw fails that removal
 // and keeps ownership. Adapters without resolvePlugin always remove.
 
 const adapters = {};

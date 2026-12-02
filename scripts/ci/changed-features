@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Prints {"install":[...],"scenarios":[...],"global":bool,"unit":bool} for the features changed vs a base.
+# Usage: changed-features [--all] [--base <rev>] [--root <dir>]
+set -e
+PREFIX="ghcr.io/duplocloud/devcontainers/"
+BASE="origin/main"
+ROOT=""
+ALL=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --all) ALL=true ;;
+    --base) BASE="$2"; shift ;;
+    --root) ROOT="$2"; shift ;;
+    *) echo "changed-features: unknown argument $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+[ -n "$ROOT" ] || ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+FEATURES=()
+for file in src/*/devcontainer-feature.json; do
+  [ -e "$file" ] || continue
+  file="${file#src/}"
+  FEATURES+=("${file%/devcontainer-feature.json}")
+done
+
+CHANGED=()
+UNIT=false
+if [ "$ALL" = true ]; then
+  CHANGED=("${FEATURES[@]}")
+  UNIT=true
+else
+  PATHS="$(
+    git diff --name-only "$(git merge-base "$BASE" HEAD)"
+    git ls-files --others --exclude-standard
+  )"
+  while IFS= read -r path; do
+    case "$path" in
+      .github/workflows/*|scripts/*|test/_fakes/*|test/_global/*|package.json|package-lock.json)
+        exec "$0" --all --root "$ROOT" ;;
+      src/ai/*) UNIT=true ;;
+    esac
+  done <<<"$PATHS"
+
+  function is_changed() { # $1=id
+    local id="$1" path
+    while IFS= read -r path; do
+      case "$path" in
+        "test/$id/"*) return 0 ;;
+        "src/$id/README.md"|"src/$id/NOTES.md") ;;
+        "src/$id/"*) return 0 ;;
+      esac
+    done <<<"$PATHS"
+    return 1
+  }
+  for id in "${FEATURES[@]}"; do
+    ! is_changed "$id" || CHANGED+=("$id")
+  done
+
+  # fixpoint over dependsOn / installsAfter
+  function deps_of() { # $1=id; prints dependency ids
+    jq -r --arg p "$PREFIX" '
+      ((.dependsOn // {} | keys) + (.installsAfter // []))[]
+      | select(startswith($p)) | ltrimstr($p) | split(":")[0]' "src/$1/devcontainer-feature.json"
+  }
+  while :; do
+    added=false
+    for id in "${FEATURES[@]}"; do
+      [[ " ${CHANGED[*]} " != *" $id "* ]] || continue
+      for dep in $(deps_of "$id"); do
+        if [[ " ${CHANGED[*]} " == *" $dep "* ]]; then
+          CHANGED+=("$id"); added=true; break
+        fi
+      done
+    done
+    [ "$added" = true ] || break
+  done
+fi
+
+INSTALL=()
+SCENARIOS=()
+for id in "${CHANGED[@]}"; do
+  INSTALL+=("$id")
+  [ ! -e "test/$id/scenarios.json" ] || SCENARIOS+=("$id")
+done
+GLOBAL=false
+[ "${#CHANGED[@]}" -eq 0 ] || GLOBAL=true
+
+function to_json() { printf '%s\n' "$@" | jq -R . | jq -sc 'map(select(. != "")) | sort'; }
+jq -nc \
+  --argjson install "$(to_json "${INSTALL[@]}")" \
+  --argjson scenarios "$(to_json "${SCENARIOS[@]}")" \
+  --argjson global "$GLOBAL" --argjson unit "$UNIT" \
+  '{install: $install, scenarios: $scenarios, global: $global, unit: $unit}'

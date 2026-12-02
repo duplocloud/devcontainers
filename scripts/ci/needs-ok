@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Reads a GitHub `needs` JSON object on stdin; fails unless every job is success or skipped.
+NEEDS="$(cat)"
+COUNT="$(jq 'length' <<<"$NEEDS")" || exit 1
+if [ "$COUNT" -eq 0 ]; then
+  echo "needs-ok: no jobs"
+  exit 1
+fi
+BAD="$(jq -r 'to_entries[]
+  | select(.value.result != "success" and .value.result != "skipped")
+  | "\(.key): \(.value.result)"' <<<"$NEEDS")"
+if [ -n "$BAD" ]; then
+  echo "$BAD"
+  exit 1
+fi
+echo "needs-ok: all ${COUNT} jobs ok"

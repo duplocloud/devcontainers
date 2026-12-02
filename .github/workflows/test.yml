@@ -2,7 +2,7 @@ name: CI - Test Features
 on:
   push:
     branches:
-      - main
+    - main
   pull_request:
   workflow_dispatch:
 
@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 # Every main push gets its own group so none is dropped; a new push to a PR
-# cancels that PR's stale run; dispatched runs always finish.
+# cancels that PR's stale run; dispatched runs are never cancelled, but a second
+# pending dispatch on the same ref replaces the earlier pending one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -25,46 +26,46 @@ jobs:
       global: ${{ steps.detect.outputs.global }}
       unit: ${{ steps.detect.outputs.unit }}
     steps:
-      # Full history: changed-features needs the merge base with origin/main
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
+    # Full history: changed-features needs the merge base with origin/main
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
 
-      - name: Detect changed features
-        id: detect
-        env:
-          EVENT: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-        run: |
-          if [ "$EVENT" = push ] || [ "$REF" = refs/heads/main ]; then
-            json="$(scripts/ci/changed-features --all)"
-          else
-            json="$(scripts/ci/changed-features --base origin/main)"
-          fi
-          echo "$json"
-          {
-            echo "install=$(jq -c .install <<<"$json")"
-            echo "scenarios=$(jq -c .scenarios <<<"$json")"
-            echo "global=$(jq -c .global <<<"$json")"
-            echo "unit=$(jq -c .unit <<<"$json")"
-          } >> "$GITHUB_OUTPUT"
+    - name: Detect changed features
+      id: detect
+      env:
+        EVENT: ${{ github.event_name }}
+        REF: ${{ github.ref }}
+      run: |
+        if [ "$EVENT" = push ] || [ "$REF" = refs/heads/main ]; then
+          json="$(scripts/ci/changed-features --all)"
+        else
+          json="$(scripts/ci/changed-features --base origin/main)"
+        fi
+        echo "$json"
+        {
+          echo "install=$(jq -c .install <<<"$json")"
+          echo "scenarios=$(jq -c .scenarios <<<"$json")"
+          echo "global=$(jq -c .global <<<"$json")"
+          echo "unit=$(jq -c .unit <<<"$json")"
+        } >> "$GITHUB_OUTPUT"
 
   lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Validate devcontainer-feature.json files
-        uses: devcontainers/action@bef2cf2d1a019b00b45e184f83035e01bd1972f3 # v1.4.4
-        with:
-          validate-only: true
-          base-path-to-features: ./src
+    - name: Validate devcontainer-feature.json files
+      uses: devcontainers/action@bef2cf2d1a019b00b45e184f83035e01bd1972f3 # v1.4.4
+      with:
+        validate-only: true
+        base-path-to-features: ./src
 
-      - run: shellcheck --version
+    - run: shellcheck --version
 
-      - name: Host tests
-        run: scripts/test --lint
+    - name: Host tests
+      run: scripts/test --lint
 
   unit:
     needs: changes
@@ -75,17 +76,17 @@ jobs:
       fail-fast: false
       matrix:
         node:
-          - 22
-          - 24
+        - 22
+        - 24
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: ${{ matrix.node }}
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ matrix.node }}
 
-      - name: duplo-ai unit tests
-        run: scripts/test --unit
+    - name: duplo-ai unit tests
+      run: scripts/test --unit
 
   install:
     needs: changes
@@ -97,22 +98,22 @@ jobs:
       matrix:
         feature: ${{ fromJSON(needs.changes.outputs.install) }}
         image:
-          - debian:13
-          - mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+        - debian:13
+        - mcr.microsoft.com/devcontainers/base:ubuntu-24.04
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
 
-      - run: npm ci
+    - run: npm ci
 
-      - name: Install test
-        env:
-          FEATURE: ${{ matrix.feature }}
-          IMAGE: ${{ matrix.image }}
-        run: scripts/test --install-only --image "$IMAGE" "$FEATURE"
+    - name: Install test
+      env:
+        FEATURE: ${{ matrix.feature }}
+        IMAGE: ${{ matrix.image }}
+      run: scripts/test --install-only --image "$IMAGE" "$FEATURE"
 
   scenarios:
     needs: changes
@@ -124,18 +125,18 @@ jobs:
       matrix:
         feature: ${{ fromJSON(needs.changes.outputs.scenarios) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
 
-      - run: npm ci
+    - run: npm ci
 
-      - name: Scenario tests
-        env:
-          FEATURE: ${{ matrix.feature }}
-        run: scripts/test --fast "$FEATURE"
+    - name: Scenario tests
+      env:
+        FEATURE: ${{ matrix.feature }}
+      run: scripts/test --fast "$FEATURE"
 
   global:
     needs: changes
@@ -143,34 +144,34 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
 
-      - run: npm ci
+    - run: npm ci
 
-      - name: Global scenarios
-        run: scripts/test --global
+    - name: Global scenarios
+      run: scripts/test --global
 
   # The single required status check: fails if any needed job failed or was
   # cancelled; jobs skipped because nothing relevant changed are fine.
   ci:
     needs:
-      - changes
-      - lint
-      - unit
-      - install
-      - scenarios
-      - global
+    - changes
+    - lint
+    - unit
+    - install
+    - scenarios
+    - global
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check needed jobs
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: scripts/ci/needs-ok <<<"$NEEDS"
+    - name: Check needed jobs
+      env:
+        NEEDS: ${{ toJSON(needs) }}
+      run: scripts/ci/needs-ok <<<"$NEEDS"

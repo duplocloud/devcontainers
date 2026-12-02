@@ -116,6 +116,9 @@ RC=0; OUT="$(env -u DEVCONTAINER "$TMP/root/scripts/test" --install-only --image
 PIN="$(jq -r '.devDependencies["@devcontainers/cli"]' "$ROOT/package.json")"
 assert_eq "path cli rc" 0 "$RC"
 case "$OUT" in *"WARNING: devcontainer CLI 0.0.1 differs from pinned $PIN; run npm ci"*) ;; *) assert_eq "path cli warning" "warning" "$OUT" ;; esac
+# host-only runs do not resolve the CLI, so no version warning
+RC=0; OUT="$(env -u DEVCONTAINER "$TMP/root/scripts/test" --lint 2>&1)" || RC=$?
+case "$OUT" in *WARNING*) assert_eq "lint no cli warning" "no warning" "$OUT" ;; esac
 rm "$FAKE_RESPONSES/devcontainer/--version.out"
 
 # CLI failure

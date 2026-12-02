@@ -179,7 +179,10 @@ function print_keep() {
 function main() {
   parse_args "$@"
   setup_dood
-  resolve_cli
+  # Host-only runs (--lint/--unit) never call the CLI
+  if [ "${#IDS[@]}" -gt 0 ] || [ "$GLOBAL" -eq 1 ] || { [ "$LINT" -eq 0 ] && [ "$UNIT" -eq 0 ]; }; then
+    resolve_cli
+  fi
 
   local explicit=0 json id
   if [ "${#IDS[@]}" -eq 0 ] && [ "$GLOBAL" -eq 0 ] && [ "$LINT" -eq 0 ] && [ "$UNIT" -eq 0 ]; then

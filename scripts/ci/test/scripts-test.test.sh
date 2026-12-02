@@ -16,7 +16,7 @@ export FAKE_RESPONSES="$TMP/responses"
 unset LOCAL_WORKSPACE_FOLDER WORKSPACE_FOLDER
 PASS_LINE="✅ Passed:      'x'"
 function full_run() {
-  printf "🔄 Testing 'a'\n✅  Passed 'a'!\n🔄 Testing 'b'\n❌ b check failed.\n%s\n" "$PASS_LINE"
+  printf "🔄 Testing 'a'\n✅  Passed 'a'!\n🔄 Testing 'b'\n❌ b check failed.\nTest Passed!\n%s\n" "$PASS_LINE"
 }
 
 # $@ = scripts/test args; sets OUT and RC, resets the log
@@ -89,6 +89,13 @@ printf "🔄 Testing 'a'\n✅  Passed 'a'!\n🔄 Testing 'b'\n🔄 Testing 'c'\n
 st --fast kubernetes
 assert_eq "truncated rc" 1 "$RC"
 case "$OUT" in *"ERROR: test run truncated: 3 checks started, 1 finished"*) ;; *) assert_eq "truncated msg" "3 started, 1 finished" "$OUT" ;; esac
+
+# killed script: every started check finished, but the script never reached reportResults
+# (no "Test Passed!") while the CLI still reported Passed
+printf "🔄 Testing 'a'\n✅  Passed 'a'!\n%s\n" "$PASS_LINE" > "$FAKE_RESPONSES/devcontainer/_default.out"
+st --fast kubernetes
+assert_eq "killed script rc" 1 "$RC"
+case "$OUT" in *"ERROR: test script ended before reportResults: 1 reported Passed, 0 reached reportResults"*) ;; *) assert_eq "killed script msg" "1 reported, 0 reached" "$OUT" ;; esac
 
 # repeated --image
 full_run > "$FAKE_RESPONSES/devcontainer/_default.out"

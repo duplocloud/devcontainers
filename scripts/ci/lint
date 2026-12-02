@@ -1,0 +1,255 @@
+#!/usr/bin/env bash
+# Lints the repo's feature tests, scenarios and workflows.
+# Usage: scripts/ci/lint [--root <dir>]
+# Prints one line per violation as `<rule>: <path>[:<line>]: <message>`, then
+# `lint: <n> violation(s)` and exits 1, or `lint: ok` and exits 0.
+ROOT=""
+VIOLATIONS=0
+ALLOWED_IMAGES=(
+  debian:13
+  mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+  mcr.microsoft.com/devcontainers/python:3-3.13
+)
+HEADER='#!/usr/bin/env bash
+set -e
+# shellcheck disable=SC1091
+source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '"'"'[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }'"'"' EXIT'
+TAIL='_DONE=1; reportResults'
+
+# $1=rule $2=path[:line] $3=message
+function violation() {
+  echo "$1: $2: $3"
+  VIOLATIONS=$((VIOLATIONS + 1))
+}
+
+function parse_args() {
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --root)
+        [ $# -ge 2 ] || { echo "ERROR: --root needs a value" >&2; exit 2; }
+        ROOT="$2"; shift ;;
+      *) echo "ERROR: unknown argument: $1" >&2; exit 2 ;;
+    esac
+    shift
+  done
+  [ -n "$ROOT" ] || ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+  ROOT="$(cd "$ROOT" && pwd)" || exit 2
+}
+
+# Test scripts: test/<dir>/*.sh, never the shared fakes or a fakes/ dir.
+function test_scripts() {
+  local file
+  for file in test/*/*.sh; do
+    [ -f "$file" ] || continue
+    case "$file" in test/_fakes/*) continue ;; esac
+    echo "$file"
+  done
+}
+
+function rule_json() {
+  local file
+  while IFS= read -r file; do
+    jq empty "$file" >/dev/null 2>&1 || violation json "$file" "does not parse with jq"
+  done < <({ ls src/*/devcontainer-feature.json; find test -name scenarios.json; find test -path '*/expected/*.json'; } 2>/dev/null | sort -u)
+}
+
+function rule_shellcheck() {
+  local files=() file line
+  while IFS= read -r file; do files+=("$file"); done < <(
+    { find src test -name '*.sh' 2>/dev/null
+      [ ! -f scripts/test ] || echo scripts/test
+      find scripts/ci -type f 2>/dev/null | while IFS= read -r file; do
+        head -n 1 "$file" | grep -Eq '^#!.*bash' && echo "$file"
+      done
+    } | sort -u)
+  [ "${#files[@]}" -gt 0 ] || return 0
+  while IFS= read -r line; do
+    [ -z "$line" ] || violation shellcheck "$(sed -E 's/^([^:]+:[0-9]+):[0-9]+: (.*)$/\1/' <<<"$line")" "$(sed -E 's/^([^:]+:[0-9]+):[0-9]+: (.*)$/\2/' <<<"$line")"
+  done < <(shellcheck --severity=error -f gcc "${files[@]}" 2>&1)
+}
+
+function rule_test_header_tail() {
+  local file last
+  while IFS= read -r file; do
+    [ "$(head -n 7 "$file")" = "$HEADER" ] || violation test-header "$file" "first 7 lines are not the required header"
+    last="$(grep -v '^[[:space:]]*$' "$file" | tail -n 1)"
+    [ "$last" = "$TAIL" ] || violation test-tail "$file" "last non-blank line is not: $TAIL"
+  done < <(test_scripts)
+}
+
+function rule_swallowed_status() {
+  local file hit
+  while IFS= read -r file; do
+    while IFS= read -r hit; do
+      [ -z "$hit" ] || violation swallowed-status "$file:${hit%%:*}" "swallows a failing status"
+    done < <(grep -nE '\|\| *true\b|\|\| *exit 0|; *true\b|\|\| *test \$\? -eq 124' "$file")
+  done < <(test_scripts)
+}
+
+# A bash -c/-lc snippet runs from its opening line to the line with its closing
+# quote. A pipe (a | that is not part of ||) needs pipefail on the opening line.
+function rule_pipefail() {
+  local file hit
+  while IFS= read -r file; do
+    while IFS= read -r hit; do
+      [ -z "$hit" ] || violation pipefail "$file:$hit" "bash -c snippet has a pipe but no pipefail on its opening line"
+    done < <(awk '
+      BEGIN { insn = 0 }
+      {
+        line = $0; pos = 1
+        while (1) {
+          if (!insn) {
+            rest = substr(line, pos)
+            if (!match(rest, /bash +-l?c +["\047]/)) break
+            q = substr(rest, RSTART + RLENGTH - 1, 1)
+            pos += RSTART + RLENGTH - 1
+            insn = 1; start = NR; haspipe = 0; haspf = (index(line, "pipefail") > 0)
+          }
+          closed = 0
+          for (i = pos; i <= length(line); i++) {
+            c = substr(line, i, 1)
+            if (q == "\"" && c == "\\") { i++; continue }
+            if (c == q) { closed = 1; break }
+            if (c == "|" && substr(line, i + 1, 1) != "|" && (i == 1 || substr(line, i - 1, 1) != "|")) haspipe = 1
+          }
+          if (!closed) break
+          if (haspipe && !haspf) print start
+          insn = 0; pos = i + 1
+        }
+      }' "$file")
+  done < <(test_scripts)
+}
+
+function rule_api_github() {
+  local hit
+  while IFS= read -r hit; do
+    [ -z "$hit" ] || violation api-github "$hit" "uses the GitHub REST host directly"
+  done < <(grep -rnIE 'api[.]github[.]com' src test scripts 2>/dev/null | sed -E 's/^([^:]+:[0-9]+):.*/\1/')
+}
+
+function rule_scenario_parity() {
+  local json dir key file name
+  for json in test/*/scenarios.json; do
+    [ -f "$json" ] || continue
+    dir="$(dirname "$json")"
+    case "$dir" in test/_fakes) continue ;; esac
+    while IFS= read -r key; do
+      [ -f "$dir/$key.sh" ] || violation scenario-parity "$json" "scenario $key has no $dir/$key.sh"
+    done < <(jq -r 'keys[]' "$json" 2>/dev/null)
+  done
+  while IFS= read -r file; do
+    name="$(basename "$file" .sh)"
+    case "$name" in test|duplicate) continue ;; esac
+    json="$(dirname "$file")/scenarios.json"
+    if [ ! -f "$json" ] || ! jq -e --arg k "$name" 'has($k)' "$json" >/dev/null 2>&1; then
+      violation scenario-parity "$file" "is not a key in $json"
+    fi
+  done < <(test_scripts)
+}
+
+function rule_feature_test() {
+  local dir id
+  for dir in src/*/; do
+    [ -d "$dir" ] || continue
+    id="$(basename "$dir")"
+    [ -f "test/$id/test.sh" ] || violation feature-test "src/$id" "missing test/$id/test.sh"
+  done
+}
+
+function rule_recorder_copy() {
+  local file
+  for file in test/*/fakes/recorder.sh; do
+    [ -f "$file" ] || continue
+    cmp -s "$file" test/_fakes/recorder.sh || violation recorder-copy "$file" "differs from test/_fakes/recorder.sh"
+  done
+}
+
+function rule_agent_fake_copy() {
+  local file src
+  for file in test/_global/fakes/fake-*.js; do
+    [ -f "$file" ] || continue
+    src="src/ai/scripts/duplo-ai/test/$(basename "$file")"
+    cmp -s "$file" "$src" || violation agent-fake-copy "$file" "differs from $src"
+  done
+}
+
+function rule_duplo_ai_version() {
+  local feature="src/ai/devcontainer-feature.json" want file
+  [ -f "$feature" ] || return 0
+  want="$(jq -r .version "$feature" 2>/dev/null)"
+  if [ -f src/ai/scripts/duplo-ai/package.json ]; then
+    [ "$(jq -r .version src/ai/scripts/duplo-ai/package.json 2>/dev/null)" = "$want" ] ||
+      violation duplo-ai-version src/ai/scripts/duplo-ai/package.json "version is not $want"
+  fi
+  for file in test/*/expected/duplo-ai.version; do
+    [ -f "$file" ] || continue
+    [ "$(tr -d '[:space:]' < "$file")" = "$want" ] || violation duplo-ai-version "$file" "version is not $want"
+  done
+}
+
+function rule_scenario_image() {
+  local json image
+  while IFS= read -r json; do
+    while IFS= read -r image; do
+      case " ${ALLOWED_IMAGES[*]} " in
+        *" $image "*) ;;
+        *) violation scenario-image "$json" "image $image is not in the allowlist" ;;
+      esac
+    done < <(jq -r '.[] | .image // empty' "$json" 2>/dev/null)
+  done < <(find test -name scenarios.json | sort)
+}
+
+function rule_workflows() {
+  local file hit ref name
+  for file in .github/workflows/*.yml; do
+    [ -f "$file" ] || continue
+    while IFS= read -r hit; do
+      ref="${hit#*:}"
+      case "$ref" in ./*) continue ;; esac
+      [[ "$ref" =~ @[0-9a-f]{40}$ ]] || violation action-pin "$file:${hit%%:*}" "$ref is not pinned to a 40-hex commit"
+    done < <(sed -nE 's/^[^#]*uses:[[:space:]]*([^[:space:]#]+).*/\1/;T;=;p' "$file" | paste -d: - - )
+    while IFS= read -r hit; do
+      [ -z "$hit" ] || violation continue-on-error "$file:${hit%%:*}" "continue-on-error hides failures"
+    done < <(grep -n 'continue-on-error' "$file")
+    name="$(basename "$file")"
+    case "$name" in
+      test.yml|nightly.yml)
+        while IFS= read -r hit; do
+          [ -z "$hit" ] || violation workflow-secrets "$file:${hit%%:*}" "secrets must not be used in $name"
+        done < <(grep -n 'secrets\.' "$file") ;;
+    esac
+  done
+}
+
+function main() {
+  parse_args "$@"
+  cd "$ROOT" || exit 2
+  if ! command -v shellcheck >/dev/null 2>&1; then
+    echo "lint: shellcheck not found"
+    exit 1
+  fi
+  rule_json
+  rule_shellcheck
+  rule_test_header_tail
+  rule_swallowed_status
+  rule_pipefail
+  rule_api_github
+  rule_scenario_parity
+  rule_feature_test
+  rule_recorder_copy
+  rule_agent_fake_copy
+  rule_duplo_ai_version
+  rule_scenario_image
+  rule_workflows
+  if [ "$VIOLATIONS" -eq 0 ]; then
+    echo "lint: ok"
+  else
+    echo "lint: $VIOLATIONS violation(s)"
+    exit 1
+  fi
+}
+
+main "$@"

@@ -35,7 +35,7 @@ Flags:
   --scenario <s>    Only scenarios matching <s> (with --global, replaces compose_)
   --keep            Keep test containers and print a docker exec line for each
   --global          Run the global compose_ scenarios
-  --lint            Run the host tests (scripts/ci/test/run)
+  --lint            Run scripts/ci/lint, then the host tests (scripts/ci/test/run)
   --unit            Run the duplo-ai node unit tests
   -h, --help        Show this help
 USAGE
@@ -103,8 +103,10 @@ function resolve_cli() {
   fi
 }
 
-# Runs the CLI, tees the output to a log, and fails when nothing executed
-# or when a started check has no result (truncated output).
+# Runs the CLI, tees the output to a log, and fails when nothing executed,
+# when a started check has no result (truncated output), or when a test script
+# was killed before reportResults (the CLI still reports it as Passed; the
+# script's own EXIT trap cannot run when the shell gets SIGKILL).
 function run_cli() {
   local rc
   echo "+ devcontainer $*"
@@ -113,7 +115,7 @@ function run_cli() {
   rc="${PIPESTATUS[0]}"
   RAN=$((RAN + 1))
   if [ "$rc" -eq 0 ]; then
-    local started finished
+    local started finished reported reached
     started="$(grep -c "Testing '" "$LOG")" || true
     finished="$(grep -Ec "(Passed '.*'!|check failed\.)" "$LOG")" || true
     if [ "$started" -eq 0 ] || ! grep -Eq "(Passed|Failed): +'" "$LOG"; then
@@ -122,6 +124,13 @@ function run_cli() {
     elif [ "$finished" -lt "$started" ]; then
       echo "ERROR: test run truncated: $started checks started, $finished finished"
       rc=1
+    else
+      reported="$(grep -Ec "Passed: +'" "$LOG")" || true
+      reached="$(grep -c '^Test Passed!' "$LOG")" || true
+      if [ "$reached" -lt "$reported" ]; then
+        echo "ERROR: test script ended before reportResults: $reported reported Passed, $reached reached reportResults"
+        rc=1
+      fi
     fi
   fi
   [ "$rc" -eq 0 ] || FAILED=$((FAILED + 1))
@@ -159,6 +168,8 @@ function run_global() {
 }
 
 function run_lint() {
+  echo "+ scripts/ci/lint"
+  "$ROOT/scripts/ci/lint" || FAILED=$((FAILED + 1))
   echo "+ scripts/ci/test/run"
   "$ROOT/scripts/ci/test/run" || FAILED=$((FAILED + 1))
 }

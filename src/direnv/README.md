@@ -28,6 +28,13 @@ the shell the terminal actually launches without the hook. Writing to each insta
 direnv activate regardless of which shell opens — including zsh-based images such as the Anthropic
 secure-AI reference image.
 
+## Links
+
+- [direnv](https://direnv.net/)
+- [Install direnv](https://direnv.net/docs/installation.html)
+- [Hook direnv into your shell](https://direnv.net/docs/hook.html)
+- [direnv repository and releases](https://github.com/direnv/direnv)
+
 
 ---
 

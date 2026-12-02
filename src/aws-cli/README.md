@@ -25,7 +25,7 @@ Installs AWS CLI with custom aliases and AWS Toolkit extension
 
 - `amazonwebservices.aws-toolkit-vscode`
 
-# AWS CLI Feature Notes
+## AWS CLI Feature Notes
 
 ## Auto Configuration with Duploctl JIT
 
@@ -125,7 +125,7 @@ images often install zsh as the terminal's default without changing the user's l
 would leave the actually-used shell unconfigured. This way the helpers load on zsh-based images as
 well as bash.
 
-## References
+## Links
 
 - [Duploctl JIT Documentation](https://cli.duplocloud.com/Jit/#duplo_resource.jit.DuploJit.update_aws_config)
 - [Configuring environment variables for the AWS CLI](https://docs.aws.amazon.com/cli/v1/userguide/cli-configure-envvars.html)

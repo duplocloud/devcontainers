@@ -1,13 +1,13 @@
 
 # OpenAI Codex AI (ai-codex)
 
-OpenAI's Codex CLI with VS Code integration and skills support
+OpenAI's Codex CLI with VS Code integration, plus the plugins and MCP servers other features declare
 
 ## Example Usage
 
 ```json
 "features": {
-    "ghcr.io/duplocloud/devcontainers/ai-codex:1": {}
+    "ghcr.io/duplocloud/devcontainers/ai-codex:2": {}
 }
 ```
 
@@ -15,7 +15,8 @@ OpenAI's Codex CLI with VS Code integration and skills support
 
 | Options Id | Description | Type | Default Value |
 |-----|-----|-----|-----|
-| skills | Comma-separated list of skills to install (e.g., 'tf-module,api-design') | string | - |
+| plugins | Comma-separated plugins to install, as name@marketplace (e.g. 'atlassian@anthropics/claude-plugins-official') | string | - |
+| marketplaces | Comma-separated plugin marketplaces to add, as owner/repo or a git URL (e.g. 'anthropics/claude-plugins-official') | string | - |
 
 ## Customizations
 
@@ -23,91 +24,77 @@ OpenAI's Codex CLI with VS Code integration and skills support
 
 - `openai.chatgpt`
 
-## OpenAI Codex AI Feature
+## What it does
 
-This feature installs [OpenAI's Codex CLI](https://developers.openai.com/codex/skills/) with VS Code integration and support for DuploCloud AI skills.
+- Installs the [Codex CLI](https://developers.openai.com/codex/cli) (`@openai/codex`) globally with npm. The [`ai`](https://github.com/duplocloud/devcontainers/tree/main/src/ai) feature, which this feature depends on as `ai:2`, provides Node.js 22+.
+- Installs the [Codex VS Code extension](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt) (`openai.chatgpt`).
+- At container creation runs `duplo-ai sync codex`. That installs the plugins and MCP servers other DuploCloud features declare (for example `atlassian`), plus the plugins and marketplaces you list in this feature's options. Failures are printed per entry and never fail container creation.
 
-### What's Included
-
-- **Codex CLI** - `@openai/codex` npm package installed globally
-- **VS Code Extension** - [ChatGPT extension](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt) automatically installed
-- **Skills Support** - Automatic installation of skills from [duplocloud/ai-ops](https://github.com/duplocloud/ai-ops)
-
-### Usage in devcontainer.json
+## Usage
 
 ```json
 {
   "features": {
-    "ghcr.io/duplocloud/devcontainers/ai-codex:1": {
-      "skills": "tf-module,api-design"
+    "ghcr.io/duplocloud/devcontainers/ai-codex:2": {}
+  }
+}
+```
+
+With your own plugins:
+
+```json
+{
+  "features": {
+    "ghcr.io/duplocloud/devcontainers/ai-codex:2": {
+      "marketplaces": "anthropics/claude-plugins-official,acme/codex-tools",
+      "plugins": "atlassian@anthropics/claude-plugins-official,review@acme/codex-tools"
     }
   }
 }
 ```
 
-### Options
+- `marketplaces`: comma-separated marketplace sources, `owner/repo` or a git URL. Each is added with `codex plugin marketplace add <source>`.
+- `plugins`: comma-separated `name@marketplace`. Prefer the marketplace's source (`atlassian@anthropics/claude-plugins-official`), the form feature declarations use, and list that source in `marketplaces` too. The marketplace's name as Codex lists it (`atlassian@claude-plugins-official`) also works. Each is installed with `codex plugin add <name>@<marketplace name>`.
 
-- `skills` - Comma-separated list of skills to install (default: "")
+The options are written to `/usr/local/share/duplocloud/ai-agents/codex.json` at build time and applied by `duplo-ai sync codex` when the container is created.
 
-### Skills Installation
+## Plugins and MCP servers from other features
 
-Skills are installed to `$CODEX_HOME/skills/` (defaults to `~/.codex/skills/`) during container creation. You can specify skills in two ways:
+Tool features with an `ai` option write a declaration to `/usr/local/share/duplocloud/ai.d/`. For Codex:
 
-1. **Feature option**: Set the `skills` option in your devcontainer.json
-2. **Environment variable**: Set `DUPLO_AI_SKILLS` in your devcontainer.json
+- A declared plugin is installed after its marketplace is added. When a feature declares a plugin for Codex, its MCP server comes from the plugin and is not registered separately. Codex installs plugins from a marketplace only: a declaration with a plain `source` plugin is reported as a failure for Codex.
+- Otherwise each declared MCP server is added with `codex mcp add`. Codex does not expand `${VAR}` in its config, so `duplo-ai` maps references to the settings Codex has for them, and never writes a resolved value:
+  - `Authorization: Bearer ${VAR}` becomes `bearer_token_env_var = "VAR"`.
+  - Any other header whose whole value is `${VAR}` becomes an `env_http_headers` entry (the header is sent with the value of `VAR`).
+  - A header with no `${...}` is stored as a plain `http_headers` entry.
+  - Anything else that references a variable (text around it, several variables, a default, or a variable in the url, command, args or `env`) cannot be mapped. That server is skipped with a message (`skipped mcp <name> for codex: ...`) and reported as a failure.
 
-Both sources are merged, so you can have a common set via environment variable and feature-specific additions via the option.
+  `codex mcp add` has no flag for headers, so `env_http_headers` and `http_headers` are appended to `${CODEX_HOME:-~/.codex}/config.toml` and read back with `codex mcp get`; if Codex does not report them as written, `config.toml` is restored byte for byte and the server is not added. Set the variables in your environment (for example with `remoteEnv`).
+- An HTTP server without a bearer variable may use OAuth. With no browser in the container, `codex mcp add` waits for a sign-in that cannot happen; after 20 seconds `duplo-ai` carries on, since the server is already configured. Run `codex mcp login <name>` to sign in.
 
-### Example: Installing Multiple Skills
+`duplo-ai` records what it installed in `${CODEX_HOME:-~/.codex}/duplocloud-ai-state.json` and removes only those entries when they are no longer declared. Plugins, marketplaces and MCP servers you added yourself are never changed. A marketplace `duplo-ai` added is removed with `codex plugin marketplace remove <name>` unless an installed plugin still uses it. See the [`ai` feature](https://github.com/duplocloud/devcontainers/tree/main/src/ai) for the declaration format and the full ownership rules.
 
-```json
-{
-  "containerEnv": {
-    "DUPLO_AI_SKILLS": "tf-module,api-design"
-  },
-  "features": {
-    "ghcr.io/duplocloud/devcontainers/ai-codex:1": {
-      "skills": "code-review"
-    }
-  }
-}
+Run a sync by hand at any time:
+
+```bash
+duplo-ai sync codex
+codex plugin list
+codex mcp list
 ```
 
-This configuration installs all three skills: `tf-module`, `api-design`, and `code-review`.
+## Upgrading from 1.x
 
-### Skill Location
+- The `skills` option and the `DUPLO_AI_SKILLS` variable are gone, along with skills from `duplocloud/ai-ops` and `$CODEX_HOME/skills` installs. Use plugins instead (the `plugins` and `marketplaces` options, or a tool feature's `ai` option). Skills already installed stay where they are.
 
-Codex discovers skills from multiple scopes (in order of precedence):
-- **Repo (CWD)**: `$CWD/.codex/skills` - Current working directory
-- **Repo (Parent)**: `$CWD/../.codex/skills` - Parent folders
-- **Repo (Root)**: `$REPO_ROOT/.codex/skills` - Git repository root
-- **User**: `$CODEX_HOME/skills` (installed by this feature)
-- **Admin**: `/etc/codex/skills` - System-wide
-- **System**: Bundled with Codex
+## Links
 
-For more details on how Codex uses skills, see the [Agent Skills documentation](https://developers.openai.com/codex/skills/).
-
-### Managing Skills
-
-Skills can be enabled/disabled in `~/.codex/config.toml`:
-
-```toml
-[[skills.config]]
-path = "/path/to/skill"
-enabled = false
-```
-
-### Available Skills
-
-Skills are published in the [duplocloud/ai-ops releases](https://github.com/duplocloud/ai-ops/releases).
-
-## References
-
-- [Codex Overview](https://developers.openai.com/codex)
-- [ChatGPT VS Code Extension](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt)
-- [Codex Skills Guide](https://developers.openai.com/codex/skills/)
-- [Codex IDE Integration](https://developers.openai.com/codex/ide/)
-- [Agent Skills Standard](https://agentskills.io/)
+- [Codex CLI](https://developers.openai.com/codex/cli)
+- [Codex on GitHub](https://github.com/openai/codex)
+- [Codex plugins](https://developers.openai.com/codex/plugins)
+- [Codex and MCP](https://developers.openai.com/codex/mcp)
+- [Codex configuration reference](https://developers.openai.com/codex/config-reference)
+- [Codex IDE extension](https://developers.openai.com/codex/ide)
+- [Codex for VS Code (Marketplace)](https://marketplace.visualstudio.com/items?itemName=openai.chatgpt)
 
 
 ---

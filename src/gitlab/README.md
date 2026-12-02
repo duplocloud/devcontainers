@@ -49,7 +49,7 @@ Set `host` to your instance, for example `gitlab.example.com`. A leading `https:
 
 With the `ai` option on (the default), the feature writes `/usr/local/share/duplocloud/ai.d/gitlab.json`.
 
-> Status: Agent sync arrives with `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity); until then declarations are written but nothing consumes them.
+> Status: `ai-claude` 2.0, `ai-codex` 2.0 and `ai-gemini` 2.0 (Antigravity) consume this declaration through `duplo-ai sync`.
 
 Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync`:
 
@@ -57,6 +57,8 @@ Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read i
 - Agents with no plugin entry get the MCP server `https://<host>/api/v4/mcp` registered. On `gitlab.com` Claude gets the plugin instead; self-hosted hosts declare no plugin, only the MCP server.
 
 The feature does not depend on `ai` or any agent. Without an agent feature the file is unused. Set `"ai": false` to skip it.
+
+**Connector overlap:** the plugin and MCP server duplicate a claude.ai GitLab connector for the same service. If you use the connector, set `"ai": false` to avoid duplicate tools.
 
 ## Troubleshooting
 

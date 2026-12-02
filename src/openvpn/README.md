@@ -19,7 +19,7 @@ Installs OpenVPN client for connecting to VPN networks
 | autoConnect | Automatically initialize and connect to VPN on container start. Set to false to only install the OpenVPN client. | boolean | true |
 | configDir | Directory where OpenVPN configuration files will be stored. If empty, defaults to $XDG_CONFIG_HOME/openvpn or $HOME/.config/openvpn. | string | - |
 
-# OpenVPN CLI Feature
+## OpenVPN CLI Feature
 
 ## Required Configuration
 
@@ -61,6 +61,12 @@ You can customize this location using the `configDir` option:
 ```
 
 This is useful when you need to store configuration in a specific location for persistence or access control reasons.
+
+## Links
+
+- [OpenVPN community resources](https://openvpn.net/community-resources/)
+- [OpenVPN repository](https://github.com/OpenVPN/openvpn)
+- [Universal TUN/TAP device driver](https://www.kernel.org/doc/html/latest/networking/tuntap.html)
 
 
 ---

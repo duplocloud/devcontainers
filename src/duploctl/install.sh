@@ -4,6 +4,8 @@ set -e
 VERSION="${VERSION:-latest}"
 BIN_DIR="/usr/local/bin"
 BINARY_FALLBACK_VERSION="${BINARY_FALLBACK_VERSION:-v0.4.5}"
+# Set by install_with_pip once duplocloud-mcp is installed next to the client.
+MCP_READY=false
 
 # Print the latest release tag (e.g. v2.106.0) of a GitHub repo.
 # Reads the /releases/latest redirect, which avoids the rate-limited API.
@@ -41,15 +43,54 @@ get_os() {
   esac
 }
 
-install_with_pip() {
+# True when the installed duplocloud-client is the pinned version ($1).
+function client_matches_pin() # $1=version
+{
+  python3 - "$1" <<'PY' 2> /dev/null
+import sys
+from importlib.metadata import version
+try:
+    from packaging.version import Version
+except ImportError:
+    from pip._vendor.packaging.version import Version
+sys.exit(0 if Version(version("duplocloud-client")) == Version(sys.argv[1]) else 1)
+PY
+}
+
+# Install duplocloud-client (pinned unless VERSION is latest). With ai on,
+# install duplocloud-mcp in the same resolver call so it can never move the
+# client off the pinned version; when the two cannot be installed together
+# the client is installed alone and MCP_READY stays false (no declaration).
+function install_with_pip()
+{
   local pkg="duplocloud-client"
-  [[ "$VERSION" != "latest" ]] && pkg="duplocloud-client==${VERSION#v}"
-  echo "Installing $pkg globally via pip"
-  python3 -m pip install --break-system-packages "$pkg"
-  if [ "${AI:-true}" = "true" ]; then
-    echo "Installing duplocloud-mcp globally via pip"
-    python3 -m pip install --break-system-packages duplocloud-mcp
+  local pin=""
+  if [[ "${VERSION}" != "latest" ]]; then
+    pin="${VERSION#v}"
+    pkg="duplocloud-client==${pin}"
   fi
+  local pip_install=(python3 -m pip install --break-system-packages)
+
+  if [ "${AI:-true}" != "true" ]; then
+    echo "Installing ${pkg} globally via pip"
+    "${pip_install[@]}" "${pkg}"
+    return
+  fi
+
+  echo "Installing ${pkg} and duplocloud-mcp globally via pip"
+  if ! "${pip_install[@]}" "${pkg}" duplocloud-mcp; then
+    echo "WARNING: duplocloud-mcp cannot be installed alongside ${pkg} (it may need a newer duplocloud-client or Python). Installing ${pkg} alone; the duploctl MCP server is unavailable and no AI declaration is written." >&2
+    "${pip_install[@]}" "${pkg}"
+    return
+  fi
+
+  if [ -n "${pin}" ] && ! client_matches_pin "${pin}"; then
+    echo "WARNING: installing duplocloud-mcp changed duplocloud-client from the pinned ${pin}. Removing duplocloud-mcp and reinstalling ${pkg}; the duploctl MCP server is unavailable and no AI declaration is written." >&2
+    python3 -m pip uninstall --break-system-packages -y duplocloud-mcp
+    "${pip_install[@]}" "${pkg}"
+    return
+  fi
+  MCP_READY=true
 }
 
 install_binary() {
@@ -97,7 +138,7 @@ JSON
 echo "Installing duploctl..."
 if has_pip; then
   install_with_pip
-  if [ "${AI:-true}" = "true" ]; then
+  if [ "${MCP_READY}" = "true" ]; then
     write_declaration
   fi
 else

@@ -6,9 +6,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# One queue per branch/PR: runs on different refs never cancel each other (a single
+# repo-wide group let any newly queued run replace another ref's pending run). A new
+# push to a PR cancels that PR's stale run; main and dispatched runs always finish.
 concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   unit:

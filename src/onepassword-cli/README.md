@@ -428,13 +428,14 @@ is present (appends are idempotent). It deliberately does not key off the login 
 login shell, which would leave the actually-used shell unconfigured. This makes the feature work on
 zsh-based images (such as the Anthropic secure-AI reference image) as well as bash.
 
-## References 
+## Links
 
 - [1Password CLI Documentation](https://developer.1password.com/docs/cli) - Official CLI reference and setup guides
 - [1Password Connect Server](https://developer.1password.com/docs/connect) - Deploy Connect server for automated secret access
 - [1Password SSH Agent Compatibility](https://developer.1password.com/docs/ssh/agent/compatibility/#ssh-auth-sock) - SSH agent setup for macOS, Linux, and Windows with devcontainers
-- [SSH Key Management in 1Password](https://support.1password.com/ssh-agent/) - Setting up SSH keys in 1Password
+- [SSH Key Management in 1Password](https://developer.1password.com/docs/ssh/) - Setting up SSH keys in 1Password
 
+- [1Password CLI getting started](https://developer.1password.com/docs/cli/get-started/)
 
 
 ---

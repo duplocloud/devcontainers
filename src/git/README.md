@@ -106,6 +106,13 @@ Example configuration:
 }
 ```
 
+## Links
+
+- [Git documentation](https://git-scm.com/doc)
+- [gitignore reference](https://git-scm.com/docs/gitignore)
+- [About commit signature verification](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)
+- [devcontainers git feature](https://github.com/devcontainers/features/tree/main/src/git)
+
 
 ---
 

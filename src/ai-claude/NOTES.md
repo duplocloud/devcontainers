@@ -1,6 +1,7 @@
 ## What it does
 
 - Installs [Claude Code](https://code.claude.com/docs/en/overview) with Anthropic's native installer, run as the remote user, so it lives in `~/.local/bin/claude` and keeps itself up to date. `/usr/local/bin/claude` links to it so `claude` works for the remote user and for root.
+- Because that link points into the remote user's home, root running `claude` executes a binary the remote user can write. Treat running it as root like running anything else that user controls.
 - Installs the [Claude Code for VS Code](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code) extension.
 - At container creation runs `duplo-ai sync claude` (from the [`ai`](https://github.com/duplocloud/devcontainers/tree/main/src/ai) feature, which this feature depends on as `ai:2`). That installs the plugins and MCP servers other DuploCloud features declare (for example `atlassian`), plus the plugins and marketplaces you list in this feature's options. Failures are printed per entry and never fail container creation.
 

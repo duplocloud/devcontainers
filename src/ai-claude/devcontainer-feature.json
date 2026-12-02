@@ -7,7 +7,7 @@
     "plugins": {
       "type": "string",
       "default": "",
-      "description": "Comma-separated plugins to install, as name@marketplace (e.g. 'atlassian@claude-plugins-official')"
+      "description": "Comma-separated plugins to install, as name@marketplace, where marketplace is the marketplace's source and is also listed in marketplaces (e.g. 'atlassian@anthropics/claude-plugins-official')"
     },
     "marketplaces": {
       "type": "string",
@@ -25,5 +25,8 @@
   "dependsOn": {
     "ghcr.io/duplocloud/devcontainers/ai:2": {}
   },
+  "installsAfter": [
+    "ghcr.io/devcontainers/features/common-utils"
+  ],
   "onCreateCommand": "bash /usr/local/share/ai-claude-on-create.sh"
 }

@@ -44,7 +44,7 @@ function install_gemini()
 function install_agy()
 {
   local agy_bin="${USER_HOME}/.local/bin/agy"
-  su "${USER_NAME}" -c "cd ~ && curl -fsSL --retry 3 ${AGY_INSTALLER_URL} | bash"
+  su "${USER_NAME}" -c "cd ~ && curl -fsSL --retry 3 --max-time 120 ${AGY_INSTALLER_URL} | bash"
   if [ ! -x "${agy_bin}" ]; then
     echo "ERROR: the Antigravity installer did not create ${agy_bin}" >&2
     exit 1

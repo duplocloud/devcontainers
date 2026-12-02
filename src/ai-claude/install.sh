@@ -31,7 +31,7 @@ function ensure_packages() # $@=packages
 function install_claude()
 {
   local claude_bin="${USER_HOME}/.local/bin/claude"
-  su "${USER_NAME}" -c "cd ~ && curl -fsSL --retry 3 ${INSTALLER_URL} | bash"
+  su "${USER_NAME}" -c "cd ~ && curl -fsSL --retry 3 --max-time 120 ${INSTALLER_URL} | bash"
   if [ ! -x "${claude_bin}" ]; then
     echo "ERROR: the installer did not create ${claude_bin}" >&2
     exit 1

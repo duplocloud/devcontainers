@@ -3,7 +3,7 @@
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
     "features": {
       "ai-claude": {
-        "plugins": "atlassian@claude-plugins-official",
+        "plugins": "atlassian@anthropics/claude-plugins-official",
         "marketplaces": "anthropics/claude-plugins-official"
       }
     }

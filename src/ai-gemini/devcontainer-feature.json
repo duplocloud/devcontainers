@@ -30,5 +30,8 @@
   "dependsOn": {
     "ghcr.io/duplocloud/devcontainers/ai:2": {}
   },
+  "installsAfter": [
+    "ghcr.io/devcontainers/features/common-utils"
+  ],
   "onCreateCommand": "bash /usr/local/share/ai-gemini-on-create.sh"
 }

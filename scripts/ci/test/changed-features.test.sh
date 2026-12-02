@@ -46,4 +46,19 @@ check "scripts untracked" "$ALL"
 mkdir -p "$FX/docs"; echo x > "$FX/docs/x.md"
 check "docs" "$NONE"
 check "--all" "$ALL" --all
+
+# bad base fails closed
+rc=0; out="$("$CF" --root "$FX" --base nope 2>"$FX/err")" || rc=$?
+assert_eq "bad base rc" 2 "$rc"
+assert_eq "bad base stdout" "" "$out"
+case "$(cat "$FX/err")" in *nope*) ;; *) assert_eq "bad base stderr" "mentions nope" "$(cat "$FX/err")" ;; esac
+
+# relative invocation with infra change, from another directory
+mkdir -p "$FX/scripts"; echo x > "$FX/scripts/x"
+assert_eq "relative infra" "$ALL" "$(cd "$ROOT/scripts" && ci/changed-features --root "$FX" --base "$BASE")"
+"${GIT[@]}" clean -qfd
+
+# non-ASCII path is not quoted
+mkdir -p "$FX/test/a"; echo x > "$FX/test/a/café.txt"
+check "non-ascii" '{"install":["a","b","c"],"scenarios":["a","c"],"global":true,"unit":false}'
 finish

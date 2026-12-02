@@ -27,22 +27,23 @@ done
 
 CHANGED=()
 UNIT=false
+PATHS=""
+if [ "$ALL" != true ]; then
+  MB="$(git merge-base "$BASE" HEAD)" || { echo "changed-features: cannot find merge base with '$BASE'" >&2; exit 2; }
+  DIFF="$(git -c core.quotepath=off diff --name-only "$MB")" || { echo "changed-features: git diff failed" >&2; exit 2; }
+  UNTRACKED="$(git -c core.quotepath=off ls-files --others --exclude-standard)" || { echo "changed-features: git ls-files failed" >&2; exit 2; }
+  PATHS="${DIFF}"$'\n'"${UNTRACKED}"
+  while IFS= read -r path; do
+    case "$path" in
+      .github/workflows/*|scripts/*|test/_fakes/*|test/_global/*|package.json|package-lock.json) ALL=true ;;
+      src/ai/*) UNIT=true ;;
+    esac
+  done <<<"$PATHS"
+fi
 if [ "$ALL" = true ]; then
   CHANGED=("${FEATURES[@]}")
   UNIT=true
 else
-  PATHS="$(
-    git diff --name-only "$(git merge-base "$BASE" HEAD)"
-    git ls-files --others --exclude-standard
-  )"
-  while IFS= read -r path; do
-    case "$path" in
-      .github/workflows/*|scripts/*|test/_fakes/*|test/_global/*|package.json|package-lock.json)
-        exec "$0" --all --root "$ROOT" ;;
-      src/ai/*) UNIT=true ;;
-    esac
-  done <<<"$PATHS"
-
   function is_changed() { # $1=id
     local id="$1" path
     while IFS= read -r path; do

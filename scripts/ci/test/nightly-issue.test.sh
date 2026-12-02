@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Tests for scripts/ci/nightly-issue, driven by a recorder-backed fake gh.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+source "$ROOT/scripts/ci/test/lib.sh"
+SCRIPT="$ROOT/scripts/ci/nightly-issue"
+URL="https://github.com/o/r/actions/runs/1"
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/bin" "$TMP/responses/gh"
+ln -s "$ROOT/test/_fakes/recorder.sh" "$TMP/bin/gh"
+export PATH="$TMP/bin:$PATH"
+export FAKE_LOG="$TMP/log"
+export FAKE_RESPONSES="$TMP/responses"
+LIST_KEY="$("$TMP/bin/gh" --key issue list --label ci-nightly --state open --json number --jq '.[0].number')"
+
+# $1=open issue number (empty for none), $2=state, sets RC and resets the log
+function nightly() {
+  printf '%s' "$1" > "$TMP/responses/gh/$LIST_KEY.out"
+  : > "$FAKE_LOG"
+  RC=0
+  "$SCRIPT" "$2" "$URL" >/dev/null 2>&1 || RC=$?
+}
+
+# argv of every gh call as space-joined lines
+function calls() { jq -r 'select(.cli=="gh") | .argv | join(" ")' "$FAKE_LOG"; }
+function has() { calls | grep -qF -- "$1"; }
+function lacks() { ! has "$1"; }
+
+nightly "" failure
+assert_eq "fail/none rc" 0 "$RC"
+assert_rc "fail/none label" 0 has "label create ci-nightly --color B60205 --description Nightly CI is failing --force"
+assert_rc "fail/none create" 0 has "issue create --title Nightly CI failing --label ci-nightly --body Nightly run failed: $URL"
+assert_rc "fail/none no comment" 0 lacks "issue comment"
+
+nightly 12 failure
+assert_eq "fail/open rc" 0 "$RC"
+assert_rc "fail/open label" 0 has "label create ci-nightly"
+assert_rc "fail/open comment" 0 has "issue comment 12 --body Still failing: $URL"
+assert_rc "fail/open no create" 0 lacks "issue create"
+
+nightly 12 success
+assert_eq "ok/open rc" 0 "$RC"
+assert_rc "ok/open close" 0 has "issue close 12 --comment Passing again: $URL"
+assert_rc "ok/open no label" 0 lacks "label create"
+
+nightly "" success
+assert_eq "ok/none rc" 0 "$RC"
+assert_eq "ok/none calls" 1 "$(calls | wc -l | tr -d ' ')"
+assert_rc "ok/none list" 0 has "issue list --label ci-nightly"
+
+nightly null success
+assert_eq "null-as-none calls" 1 "$(calls | wc -l | tr -d ' ')"
+
+nightly "" bogus
+assert_eq "bad state rc" 2 "$RC"
+RC=0; "$SCRIPT" failure >/dev/null 2>&1 || RC=$?
+assert_eq "missing url rc" 2 "$RC"
+
+# a failing gh call must fail the script
+printf '1' > "$TMP/responses/gh/label.rc"
+nightly "" failure
+assert_eq "gh failure rc" 1 "$RC"
+rm "$TMP/responses/gh/label.rc"
+finish

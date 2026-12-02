@@ -1,0 +1,142 @@
+name: CI - Nightly
+on:
+  schedule:
+  - cron: 17 6 * * *
+  push:
+    branches:
+    - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never gates Release. A failure opens or updates the ci-nightly issue; the
+# next green run closes it. Runs are queued, never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  features:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      install: ${{ steps.detect.outputs.install }}
+      scenarios: ${{ steps.detect.outputs.scenarios }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: List all features
+      id: detect
+      run: |
+        json="$(scripts/ci/changed-features --all)"
+        echo "$json"
+        jq -e '(.install|type=="array") and (.scenarios|type=="array")' <<<"$json" >/dev/null || { echo "features: malformed changed-features output: $json" >&2; exit 1; }
+        {
+          echo "install=$(jq -c .install <<<"$json")"
+          echo "scenarios=$(jq -c .scenarios <<<"$json")"
+        } >> "$GITHUB_OUTPUT"
+
+  wide:
+    needs: features
+    if: needs.features.outputs.install != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: ${{ fromJSON(needs.features.outputs.install) }}
+        image:
+        - ubuntu:latest
+        - debian:latest
+        - mcr.microsoft.com/devcontainers/python:3
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+
+    - run: npm ci
+
+    - name: Install test
+      env:
+        FEATURE: ${{ matrix.feature }}
+        IMAGE: ${{ matrix.image }}
+      run: scripts/test --install-only --image "$IMAGE" "$FEATURE"
+
+  arm64-install:
+    needs: features
+    if: needs.features.outputs.install != '[]'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: ${{ fromJSON(needs.features.outputs.install) }}
+        image:
+        - debian:13
+        - mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+
+    - run: npm ci
+
+    - name: Install test
+      env:
+        FEATURE: ${{ matrix.feature }}
+        IMAGE: ${{ matrix.image }}
+      run: scripts/test --install-only --image "$IMAGE" "$FEATURE"
+
+  arm64-scenarios:
+    needs: features
+    if: needs.features.outputs.scenarios != '[]'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: ${{ fromJSON(needs.features.outputs.scenarios) }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+
+    - run: npm ci
+
+    - name: Scenario tests
+      env:
+        FEATURE: ${{ matrix.feature }}
+      run: scripts/test --fast "$FEATURE"
+
+  report:
+    needs:
+    - features
+    - wide
+    - arm64-install
+    - arm64-scenarios
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      contents: read
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Update ci-nightly issue
+      env:
+        NEEDS: ${{ toJSON(needs) }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        if scripts/ci/needs-ok <<<"$NEEDS"; then result=success; else result=failure; fi
+        scripts/ci/nightly-issue "$result" "$RUN_URL"
+        [ "$result" = success ] || exit 1

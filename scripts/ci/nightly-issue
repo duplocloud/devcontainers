@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Usage: nightly-issue <success|failure> <run-url>
+# Keeps one open "ci-nightly" issue in sync with the nightly result. Needs gh
+# and GH_TOKEN (issues: write) in the environment.
+set -euo pipefail
+
+LABEL="ci-nightly"
+STATE="${1:-}"
+RUN_URL="${2:-}"
+if { [ "$STATE" != success ] && [ "$STATE" != failure ]; } || [ -z "$RUN_URL" ]; then
+  echo "usage: nightly-issue <success|failure> <run-url>" >&2
+  exit 2
+fi
+
+NUMBER="$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number')"
+# an empty list may print as "null" depending on the gh version
+[ "$NUMBER" != null ] || NUMBER=""
+
+if [ "$STATE" = failure ]; then
+  gh label create "$LABEL" --color B60205 --description "Nightly CI is failing" --force
+  if [ -n "$NUMBER" ]; then
+    gh issue comment "$NUMBER" --body "Still failing: ${RUN_URL}"
+  else
+    gh issue create --title "Nightly CI failing" --label "$LABEL" --body "Nightly run failed: ${RUN_URL}"
+  fi
+elif [ -n "$NUMBER" ]; then
+  gh issue close "$NUMBER" --comment "Passing again: ${RUN_URL}"
+fi

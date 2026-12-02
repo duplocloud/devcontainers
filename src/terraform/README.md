@@ -111,10 +111,12 @@ The feature installs `tf.sh` in two locations:
 
 The `tf` wrapper is placed on `PATH`, so it works in any interactive shell (bash or zsh) with no rc-file changes. If you want the underlying helper functions in your current shell, source the sharable copy directly: `source /usr/local/share/duplocloud/tf.sh`.
 
-## References 
+## Links
 
 - [Terraform Devcontainer Feature](https://github.com/devcontainers/features/tree/main/src/terraform) - Official Terraform feature for devcontainers
 - [Duplocloud Docs for Provider](https://docs.duplocloud.com/docs/automation-platform/terraform-support/duplocloud-terraform-provider) - Describes the DuploCloud Terraform methodology when using our provider. 
+- [Terraform documentation](https://developer.hashicorp.com/terraform/docs)
+- [Terraform releases](https://github.com/hashicorp/terraform/releases)
 
 
 ---

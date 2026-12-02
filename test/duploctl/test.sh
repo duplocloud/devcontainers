@@ -1,7 +1,10 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -e
-
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 check "duploctl available" bash -c "command -v duploctl || python3 -c 'import duplocloud'"
 
@@ -34,4 +37,4 @@ elif [ "${MODE}" = binary ]; then
   check "no declaration without pip" test ! -e "${DECL}"
 fi
 
-reportResults
+_DONE=1; reportResults

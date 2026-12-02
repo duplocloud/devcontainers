@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -e
-
 # shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 DECL=/usr/local/share/duplocloud/ai.d/duploctl.json
 
@@ -18,4 +20,4 @@ check "declaration content" node -e "
 check "duplocloud-mcp installed" bash -c "python3 -c 'import duplocloud.mcp' </dev/null"
 check "duploctl mcp registered" bash -c "duploctl mcp --help </dev/null"
 
-reportResults
+_DONE=1; reportResults

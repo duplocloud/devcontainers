@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -e
-
 # shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 DECL=/usr/local/share/duplocloud/ai.d/atlassian.json
 
@@ -15,4 +17,4 @@ check "ai.d is world readable" bash -c "[ \"\$(stat -c %a /usr/local/share/duplo
 check "declaration names the MCP url" grep -q '"url": "https://mcp.atlassian.com/v2/mcp"' "${DECL}"
 check "antigravity plugin does not carry the MCP server" grep -q '"source": "https://github.com/atlassian/atlassian-mcp-server", "includesMcp": false' "${DECL}"
 
-reportResults
+_DONE=1; reportResults

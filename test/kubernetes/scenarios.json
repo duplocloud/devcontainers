@@ -1,6 +1,6 @@
 {
   "jit_disabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "kubernetes": {
         "jit": false
@@ -8,7 +8,7 @@
     }
   },
   "with_admin": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "kubernetes": {
         "jit": true,
@@ -17,7 +17,7 @@
     }
   },
   "with_tenant": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "kubernetes": {
         "jit": true,

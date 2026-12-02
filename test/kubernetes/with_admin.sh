@@ -1,8 +1,10 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -e
-
-# Import test library
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 # Test that configuration file was created
 check "config-file-exists" test -f /usr/local/etc/kubernetes-feature.conf
@@ -16,5 +18,4 @@ source /usr/local/etc/kubernetes-feature.conf
 check "jit-is-enabled" test "${JIT}" = "true"
 check "jit-admin-is-enabled" test "${JIT_ADMIN}" = "true"
 
-# Report results
-reportResults
+_DONE=1; reportResults

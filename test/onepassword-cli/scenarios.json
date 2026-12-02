@@ -1,6 +1,6 @@
 {
   "default_noninteractive": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "onepassword-cli": {
         "interactive": false
@@ -8,7 +8,7 @@
     }
   },
   "interactive_enabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "onepassword-cli": {
         "interactive": true
@@ -16,7 +16,7 @@
     }
   },
   "disabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "onepassword-cli": {
         "enabled": false

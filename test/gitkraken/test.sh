@@ -1,14 +1,10 @@
-#!/bin/bash
-
-# This test file will be executed against an auto-generated devcontainer.json that
-# includes the 'gitkraken' Feature with no options.
-#
-# For more information, see: https://github.com/devcontainers/cli/blob/main/docs/features/test.md
-
+#!/usr/bin/env bash
 set -e
-
-# Import test library bundled with the devcontainer CLI
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 # Feature-specific tests
 check "gk command is executable" test -x /usr/local/bin/gk
@@ -25,11 +21,10 @@ check "declaration has the gk mcp command" grep -q '"command": "gk"' "${DECL}"
 check "gk command works" bash -lc "gk --version </dev/null"
 
 # `gk --version` is passed through to git, so read the installer version from `gk version`
-check "gk newer than old pin" bash -c "v=\$(gk version </dev/null 2>&1 | grep -E 'CLI Installer' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1); [ \"\$(printf '%s\n' 3.1.77 \"\$v\" | sort -V | head -1)\" = 3.1.77 ]"
+check "gk newer than old pin" bash -c "set -o pipefail; v=\$(gk version </dev/null 2>&1 | grep -E 'CLI Installer' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1); [ \"\$(printf '%s\n' 3.1.77 \"\$v\" | sort -V | head -1)\" = 3.1.77 ]"
 
 # Verify git feature dependency is satisfied
 check "git is installed" bash -lc "command -v git"
 check "git version" bash -lc "git --version"
 
-# Report results
-reportResults
+_DONE=1; reportResults

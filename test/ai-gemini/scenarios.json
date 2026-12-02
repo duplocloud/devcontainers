@@ -1,6 +1,6 @@
 {
   "antigravity_disabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "ai-gemini": {
         "antigravity": false
@@ -8,7 +8,7 @@
     }
   },
   "with_plugins": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "ai-gemini": {
         "plugins": "firebase@antigravity-plugins-official",
@@ -17,7 +17,7 @@
     }
   },
   "with_atlassian": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "atlassian": {},
       "ai-gemini": {}

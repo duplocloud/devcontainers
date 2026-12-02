@@ -1,14 +1,10 @@
-#!/bin/bash
-
-# This test file will be executed against an auto-generated devcontainer.json that
-# includes the 'direnv' Feature with no options.
-#
-# For more information, see: https://github.com/devcontainers/cli/blob/main/docs/features/test.md
-
+#!/usr/bin/env bash
 set -e
-
-# Import test library bundled with the devcontainer CLI
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 USER_HOME="${_REMOTE_USER_HOME:-$HOME}"
 
@@ -24,10 +20,11 @@ check "direnv hook configured for bash" bash -c '
 '
 
 # zsh is not in every base image; only assert when it is installed.
-check "direnv hook configured for zsh when zsh is installed" bash -c '
-  HOME_DIR="${_REMOTE_USER_HOME:-$HOME}"
-  command -v zsh >/dev/null 2>&1 || exit 0
-  grep -q "direnv hook zsh" "$HOME_DIR/.zshrc"
-'
+if command -v zsh >/dev/null 2>&1; then
+  check "direnv hook configured for zsh when zsh is installed" bash -c '
+    HOME_DIR="${_REMOTE_USER_HOME:-$HOME}"
+    grep -q "direnv hook zsh" "$HOME_DIR/.zshrc"
+  '
+fi
 
-reportResults
+_DONE=1; reportResults

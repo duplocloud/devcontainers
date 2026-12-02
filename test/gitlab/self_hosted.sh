@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -e
-
 # shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 DECL=/usr/local/share/duplocloud/ai.d/gitlab.json
 
@@ -15,4 +17,4 @@ check "declaration content" node -e "
 "
 check "on-create configures the host" bash -c "bash /usr/local/share/gitlab-on-create.sh && [ \"\$(glab config get host --global)\" = gitlab.example.com ]"
 
-reportResults
+_DONE=1; reportResults

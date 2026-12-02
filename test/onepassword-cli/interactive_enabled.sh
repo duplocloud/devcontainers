@@ -1,9 +1,10 @@
-#!/bin/bash
-
+#!/usr/bin/env bash
 set -e
-
-# Import test library bundled with the devcontainer CLI
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 check "op is installed" command -v op
 check "op version" op --version
@@ -27,4 +28,4 @@ check "interactive is true" grep -q '^INTERACTIVE="true"$' /usr/local/etc/onepas
 # Note: We don't test actual authentication here because it would require credentials
 # The on-create command will have tried to run but should have detected no auth method
 
-reportResults
+_DONE=1; reportResults

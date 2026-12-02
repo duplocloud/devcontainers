@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -e
-
 # shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 DECL=/usr/local/share/duplocloud/ai.d/gitlab.json
 
@@ -23,4 +25,4 @@ for bad in 'bad host' 'a"b' 'a$(x)' 'a/b' 'a`x`' 'a\\b' ''; do
   check "host rejected: ${bad}" bash -c "source /usr/local/share/gitlab-host.sh && ! ( normalize_host \"\$1\" ) 2> /dev/null" _ "${bad}"
 done
 
-reportResults
+_DONE=1; reportResults

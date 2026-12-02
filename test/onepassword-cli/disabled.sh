@@ -1,9 +1,10 @@
-#!/bin/bash
-
+#!/usr/bin/env bash
 set -e
-
-# Import test library bundled with the devcontainer CLI
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 check "op is not installed" bash -lc "! command -v op"
 check "on-create script exists" test -x /usr/local/share/onepassword-on-create.sh
@@ -17,4 +18,4 @@ check ".ssh not created when disabled" test ! -d /tmp/onepassword-home/.ssh
 check "rc files untouched when disabled" test ! -e /tmp/onepassword-home/.bashrc
 check "post-start exits safely when disabled" bash -lc "bash /usr/local/share/onepassword-post-start.sh"
 
-reportResults
+_DONE=1; reportResults

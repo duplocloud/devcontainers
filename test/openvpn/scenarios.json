@@ -1,6 +1,6 @@
 {
   "install-only": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "openvpn": {
         "autoConnect": false
@@ -8,7 +8,7 @@
     }
   },
   "disabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "openvpn": {
         "enabled": false

@@ -1,9 +1,10 @@
-#!/bin/bash
-
+#!/usr/bin/env bash
 set -e
-
-# Import test library bundled with the devcontainer CLI
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
 check "openvpn is installed" command -v openvpn
 check "on-create script exists" test -x /usr/local/share/openvpn-on-create.sh
@@ -15,4 +16,4 @@ check "on-create exits safely when autoConnect disabled" bash -lc "_CONTAINER_WO
 check ".ovpn directory not created" test ! -d /tmp/openvpn-test/.ovpn
 check "post-start exits safely when autoConnect disabled" bash -lc "_CONTAINER_WORKSPACE_FOLDER=/tmp/openvpn-test bash /usr/local/share/openvpn-post-start.sh"
 
-reportResults
+_DONE=1; reportResults

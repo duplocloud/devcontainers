@@ -1,17 +1,13 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -e
+# shellcheck disable=SC1091
+source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
 
-# This test file will be executed against an auto-generated devcontainer.json that
-# includes the 'onepassword-cli' Feature with no options.
-#
-# For more information, see: https://github.com/devcontainers/cli/blob/main/docs/features/test.md
-#
 # NOTE: Since this test runs with default options (interactive: false),  
 # the onCreateCommand will not attempt interactive authentication.
-
-set -e
-
-# Import test library bundled with the devcontainer CLI
-source dev-container-features-test-lib
 
 # Feature-specific tests - just verify installation, not authentication
 check "op is installed" command -v op
@@ -39,11 +35,11 @@ check "session-env sourcing wired into bash rc" bash -c '
   HOME_DIR="${_REMOTE_USER_HOME:-$HOME}"
   grep -qF "/tmp/op-session.env" "$HOME_DIR/.bashrc"
 '
-check "session-env sourcing wired into zsh rc when zsh is installed" bash -c '
-  HOME_DIR="${_REMOTE_USER_HOME:-$HOME}"
-  command -v zsh >/dev/null 2>&1 || exit 0
-  grep -qF "/tmp/op-session.env" "$HOME_DIR/.zshrc"
-'
+if command -v zsh >/dev/null 2>&1; then
+  check "session-env sourcing wired into zsh rc when zsh is installed" bash -c '
+    HOME_DIR="${_REMOTE_USER_HOME:-$HOME}"
+    grep -qF "/tmp/op-session.env" "$HOME_DIR/.zshrc"
+  '
+fi
 
-# Report results
-reportResults
+_DONE=1; reportResults

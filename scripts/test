@@ -103,7 +103,8 @@ function resolve_cli() {
   fi
 }
 
-# Runs the CLI, tees the output to a log, and fails when nothing executed.
+# Runs the CLI, tees the output to a log, and fails when nothing executed
+# or when a started check has no result (truncated output).
 function run_cli() {
   local rc
   echo "+ devcontainer $*"
@@ -111,9 +112,17 @@ function run_cli() {
   (cd "$ROOT" && "$CLI" "$@") 2>&1 | tee "$LOG"
   rc="${PIPESTATUS[0]}"
   RAN=$((RAN + 1))
-  if [ "$rc" -eq 0 ] && ! grep -Eq "(Passed|Failed): +'" "$LOG"; then
-    echo "ERROR: no tests executed"
-    rc=1
+  if [ "$rc" -eq 0 ]; then
+    local started finished
+    started="$(grep -c "Testing '" "$LOG")" || true
+    finished="$(grep -Ec "(Passed '.*'!|check failed\.)" "$LOG")" || true
+    if [ "$started" -eq 0 ] || ! grep -Eq "(Passed|Failed): +'" "$LOG"; then
+      echo "ERROR: no tests executed"
+      rc=1
+    elif [ "$finished" -lt "$started" ]; then
+      echo "ERROR: test run truncated: $started checks started, $finished finished"
+      rc=1
+    fi
   fi
   [ "$rc" -eq 0 ] || FAILED=$((FAILED + 1))
 }

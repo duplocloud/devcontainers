@@ -15,6 +15,9 @@ export FAKE_LOG="$TMP/log"
 export FAKE_RESPONSES="$TMP/responses"
 unset LOCAL_WORKSPACE_FOLDER WORKSPACE_FOLDER
 PASS_LINE="✅ Passed:      'x'"
+function full_run() {
+  printf "🔄 Testing 'a'\n✅  Passed 'a'!\n🔄 Testing 'b'\n❌ b check failed.\n%s\n" "$PASS_LINE"
+}
 
 # $@ = scripts/test args; sets OUT and RC, resets the log
 function st() {
@@ -27,7 +30,7 @@ function st() {
 function call() { jq -c 'select(.cli=="devcontainer") | .argv' "$FAKE_LOG" | sed -n "${1}p"; }
 function ncalls() { jq -c 'select(.cli=="devcontainer")' "$FAKE_LOG" | wc -l | tr -d ' '; }
 
-printf '%s\n' "$PASS_LINE" > "$FAKE_RESPONSES/devcontainer/_default.out"
+full_run > "$FAKE_RESPONSES/devcontainer/_default.out"
 printf '%s\n' "abc123" > "$FAKE_RESPONSES/docker/_default.out"
 
 st --install-only --image debian:13 kubernetes
@@ -74,14 +77,49 @@ case "$OUT" in *Usage*) ;; *) assert_eq "bogus usage" "Usage text" "$OUT" ;; esa
 st --help
 assert_eq "help rc" 0 "$RC"
 
-# zero-result guard
+# zero-result guard: no checks started
 printf 'TEST REPORT\n' > "$FAKE_RESPONSES/devcontainer/_default.out"
 st --fast kubernetes
 assert_eq "zero-result rc" 1 "$RC"
 case "$OUT" in *"ERROR: no tests executed"*) ;; *) assert_eq "zero-result msg" "ERROR: no tests executed" "$OUT" ;; esac
 
+# truncated: 3 checks started, 1 finished
+printf "🔄 Testing 'a'\n✅  Passed 'a'!\n🔄 Testing 'b'\n🔄 Testing 'c'\n%s\n" "$PASS_LINE" \
+  > "$FAKE_RESPONSES/devcontainer/_default.out"
+st --fast kubernetes
+assert_eq "truncated rc" 1 "$RC"
+case "$OUT" in *"ERROR: test run truncated: 3 checks started, 1 finished"*) ;; *) assert_eq "truncated msg" "3 started, 1 finished" "$OUT" ;; esac
+
+# repeated --image
+full_run > "$FAKE_RESPONSES/devcontainer/_default.out"
+st --install-only --image a:1 --image b:2 kubernetes
+assert_eq "images count" 2 "$(ncalls)"
+assert_eq "images call 2" \
+  '["features","test",".","-f","kubernetes","--skip-scenarios","-i","b:2"]' "$(call 2)"
+
+# CLI resolution: node_modules CLI is used when DEVCONTAINER is unset
+mkdir -p "$TMP/root/scripts" "$TMP/root/node_modules/.bin" "$TMP/root/test/kubernetes"
+cp "$SCRIPT" "$TMP/root/scripts/test"
+cp "$ROOT/package.json" "$TMP/root/package.json"
+ln -s "$ROOT/test/_fakes/recorder.sh" "$TMP/root/node_modules/.bin/devcontainer"
+: > "$FAKE_LOG"
+RC=0; OUT="$(env -u DEVCONTAINER "$TMP/root/scripts/test" --install-only --image i:1 kubernetes 2>&1)" || RC=$?
+assert_eq "node_modules cli rc" 0 "$RC"
+assert_eq "node_modules cli used" 1 "$(ncalls)"
+case "$OUT" in *WARNING*) assert_eq "node_modules no warning" "no warning" "$OUT" ;; esac
+
+# PATH CLI with a different version warns and continues
+rm "$TMP/root/node_modules/.bin/devcontainer"
+printf '0.0.1\n' > "$FAKE_RESPONSES/devcontainer/--version.out"
+: > "$FAKE_LOG"
+RC=0; OUT="$(env -u DEVCONTAINER "$TMP/root/scripts/test" --install-only --image i:1 kubernetes 2>&1)" || RC=$?
+PIN="$(jq -r '.devDependencies["@devcontainers/cli"]' "$ROOT/package.json")"
+assert_eq "path cli rc" 0 "$RC"
+case "$OUT" in *"WARNING: devcontainer CLI 0.0.1 differs from pinned $PIN; run npm ci"*) ;; *) assert_eq "path cli warning" "warning" "$OUT" ;; esac
+rm "$FAKE_RESPONSES/devcontainer/--version.out"
+
 # CLI failure
-printf '%s\n' "$PASS_LINE" > "$FAKE_RESPONSES/devcontainer/_default.out"
+full_run > "$FAKE_RESPONSES/devcontainer/_default.out"
 echo 1 > "$FAKE_RESPONSES/devcontainer/_default.rc"
 st --fast kubernetes
 assert_eq "cli failure rc" 1 "$RC"

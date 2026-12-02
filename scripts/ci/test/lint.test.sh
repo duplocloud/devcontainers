@@ -11,7 +11,7 @@ set -e
 source dev-container-features-test-lib
 set -o pipefail
 exec </dev/null
-trap '"'"'[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }'"'"' EXIT
+trap '"'"'[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }'"'"' EXIT
 '
 SHA="3d3c42e5aac5ba805825da76410c181273ba90b1"
 FAKE_IMAGE="debian:13"

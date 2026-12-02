@@ -4,7 +4,7 @@ set -e
 source dev-container-features-test-lib
 set -o pipefail
 exec </dev/null
-trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
+trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
 check "openvpn is not installed" bash -lc "! command -v openvpn"
 check "on-create script exists" test -x /usr/local/share/openvpn-on-create.sh

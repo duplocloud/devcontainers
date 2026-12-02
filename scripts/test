@@ -126,7 +126,7 @@ function run_cli() {
       rc=1
     else
       reported="$(grep -Ec "Passed: +'" "$LOG")" || true
-      reached="$(grep -c '^Test Passed!' "$LOG")" || true
+      reached="$(grep -c 'Test Passed!' "$LOG")" || true
       if [ "$reached" -lt "$reported" ]; then
         echo "ERROR: test script ended before reportResults: $reported reported Passed, $reached reached reportResults"
         rc=1

@@ -29,7 +29,7 @@ HEADER="$(head -n 7 "$ROOT/test/_global/compose_jit_offline.sh")"
 printf '%s\ncheck ok true\nexit 0\n' "$HEADER" > "$TMP/a.sh"
 rc=0; err="$(bash "$TMP/a.sh" 2>&1 >/dev/null)" || rc=$?
 assert_eq "early exit rc" 1 "$rc"
-case "$err" in *"test ended before reportResults"*) ;; *) assert_eq "early exit message" "test ended before reportResults" "$err" ;; esac
+case "$err" in *"test stopped before reportResults (see the failing check above)"*) ;; *) assert_eq "early exit message" "test ended before reportResults" "$err" ;; esac
 
 # B: header + check + tail passes
 printf '%s\ncheck ok true\n\n_DONE=1; reportResults\n' "$HEADER" > "$TMP/b.sh"

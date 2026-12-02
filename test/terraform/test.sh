@@ -4,7 +4,7 @@ set -e
 source dev-container-features-test-lib
 set -o pipefail
 exec </dev/null
-trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
+trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
 # Feature-specific tests
 check "tf.sh helper exists" test -f /usr/local/share/duplocloud/tf.sh

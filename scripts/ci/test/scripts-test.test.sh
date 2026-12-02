@@ -97,6 +97,12 @@ st --fast kubernetes
 assert_eq "killed script rc" 1 "$RC"
 case "$OUT" in *"ERROR: test script ended before reportResults: 1 reported Passed, 0 reached reportResults"*) ;; *) assert_eq "killed script msg" "1 reported, 0 reached" "$OUT" ;; esac
 
+# passing multi-scenario run: N Passed: report lines and N Test Passed! lines
+printf "🔄 Testing 'a'\n✅  Passed 'a'!\nTest Passed!\n🔄 Testing 'a'\n✅  Passed 'a'!\nTest Passed!\n✅ Passed:      'one'\n✅ Passed:      'two'\n" \
+  > "$FAKE_RESPONSES/devcontainer/_default.out"
+st --fast kubernetes
+assert_eq "multi-scenario rc" 0 "$RC"
+
 # repeated --image
 full_run > "$FAKE_RESPONSES/devcontainer/_default.out"
 st --install-only --image a:1 --image b:2 kubernetes

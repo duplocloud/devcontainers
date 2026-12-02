@@ -29,7 +29,7 @@
   source dev-container-features-test-lib
   set -o pipefail
   exec </dev/null
-  trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
+  trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
   ```
 - Assertion rules: no `|| true`, `|| exit 0`, `; true` or `|| test $? -eq 124` in test scripts; every `bash -c`/`bash -lc` snippet containing a pipe sets `set -o pipefail;`; behavior over existence; exact values over floors; version comparisons with `sort -V`; generated config compared to `test/<id>/expected/*` with `diff` or `jq -S`; disabled scenarios assert absence of the effect and presence of the rest; checks that can fail for several reasons print the actual value first; no `api.github.com` in `src/`, `test/` or `scripts/`.
 - Red-then-green: every new or rewritten check is seen failing once (against the unfixed code, or against a one-line mutation of the expected value) before it passes; the commit body lists one line per check family, e.g. `red: with_admin argv (expected --plan p2)`.
@@ -205,7 +205,7 @@
   - `continue-on-error`: the key appears in a workflow. `workflow-secrets`: `secrets.` appears in `test.yml` or `nightly.yml`.
 
 - [ ] Write `lint.test.sh`: a clean fixture tree (one feature, one compliant test, one compliant scenario, one pinned workflow) → rc 0 and `lint: ok`; then one fixture per rule id, each breaking only that rule → rc 1 and output contains `<rule>:`. Run → FAIL; implement `scripts/ci/lint`; run → `ok`.
-- [ ] Write `header.test.sh` (Review Focus 5): in `mktemp -d`, a stub `dev-container-features-test-lib` on `PATH` defining `check` (runs its command, records failures) and `reportResults` (exit 1 on failures else 0). Fixture A = header + `check ok true` + `exit 0` (no tail) → `bash A` rc 1, stderr contains `test ended before reportResults`. Fixture B = header + `check ok true` + tail → rc 0. Fixture C = header + `cat` + tail, run as `yes | timeout 5 bash C` → rc 0. Run → `ok`.
+- [ ] Write `header.test.sh` (Review Focus 5): in `mktemp -d`, a stub `dev-container-features-test-lib` on `PATH` defining `check` (runs its command, records failures) and `reportResults` (exit 1 on failures else 0). Fixture A = header + `check ok true` + `exit 0` (no tail) → `bash A` rc 1, stderr contains `test stopped before reportResults (see the failing check above)`. Fixture B = header + `check ok true` + tail → rc 0. Fixture C = header + `cat` + tail, run as `yes | timeout 5 bash C` → rc 0. Run → `ok`.
 - [ ] Run `scripts/ci/lint` on the repo and fix every violation without weakening any check:
   - Header/tail on all ~60 test scripts (keep existing checks; drop the old `source`/shebang lines the header replaces).
   - `test/onepassword-cli/default_noninteractive.sh`: `check "on-create exits 0 without auth" env HOME="$home" _REMOTE_USER_HOME="$home" timeout 20 bash /usr/local/share/onepassword-on-create.sh` and `check "op-session-reload exits 0 without auth" timeout 20 op-session-reload`.

@@ -217,7 +217,7 @@ Each layer has one job. A test belongs in the lowest layer that can catch the bu
    source dev-container-features-test-lib
    set -o pipefail
    exec </dev/null
-   trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
+   trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
    ```
    It ends with `_DONE=1; reportResults`. This kills the "silent early exit = Passed" class and the stdin-eating class. **Lint:** the header and the tail are present.
 2. **No swallowed status:** no `|| true`, `|| exit 0`, `; true` or `|| test $? -eq 124` inside a `check`. Every `bash -c` snippet with a pipe has `set -o pipefail`. **Lint:** grep.

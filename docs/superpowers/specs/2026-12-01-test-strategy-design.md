@@ -383,6 +383,15 @@ Also in scope: the deferred minor findings from the revival execution ledger (`.
 
 ## Decisions
 
+**Builder-check rulings (2026-12-02, my calls — Kelly can override):**
+
+- **What gates Release:** only the deterministic tier, meaning the `test.yml` `push` run on `main` against the pinned PR image set (all features) plus `ci`. The wide tier (floating tags, arm64, L6 latest-resolution checks) lives in a separate `nightly.yml` (schedule plus `push` to `main`). It never gates Release; on failure it opens or updates a `ci-nightly` issue. `test.yml` has no schedule trigger, so "the latest `test.yml` run for `github.sha`" is unambiguous.
+- **L5 flakes:** shipped installers retry vendor installers themselves, up to 3 attempts with backoff: the Claude native installer and the agy installer in `ai-claude` and `ai-gemini` `install.sh`, and npm `--fetch-retries` for Codex and Gemini CLI. This benefits users as well as CI. L5 stays part of the required `ci` on PRs that touch AI features. No whole-test retries. Patch bumps: ai-claude, ai-codex, ai-gemini.
+- **Author's calls that change shipped code:**
+  - `RESOLVED_VERSION` / `RESOLVED_FROM` metadata: approved (patch bumps for features that resolve versions).
+  - `src/<id>/ai.json` declaration templates: deferred (won't do in Leg 8); the `with_ai` scenarios already validate declarations against the loader.
+  - Leg 8 ends with a PR; Release runs when Kelly says.
+
 **My calls (check these):**
 
 - Keep `devcontainer features test` as the only container harness. No bats; L3 with fakes is the shell-unit layer.
@@ -392,7 +401,7 @@ Also in scope: the deferred minor findings from the revival execution ledger (`.
 - No `continue-on-error`, and no whole-test retries.
 - PR images: `debian:13` and `base:ubuntu-24.04`, pinned. Floating tags and arm64 run nightly and on `main`.
 - Installing features record `RESOLVED_VERSION` and `RESOLVED_FROM`. Silent fallback to the pinned version fails tests.
-- Declarations ship as `src/<id>/ai.json` templates, so they can be schema-checked statically.
+- ~~Declarations ship as `src/<id>/ai.json` templates~~ — deferred (see builder-check rulings).
 - The canary-string test for "sync never writes a resolved secret".
 - Pin the devcontainer CLI via a root `package.json` with dependabot `npm`.
 

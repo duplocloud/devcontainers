@@ -12,13 +12,15 @@ if { [ "$STATE" != success ] && [ "$STATE" != failure ]; } || [ -z "$RUN_URL" ];
   exit 2
 fi
 
-# gh lists newest first, so the last number is the oldest open issue.
-mapfile -t NUMBERS < <(gh issue list --label "$LABEL" --state open --json number --jq '.[].number')
-OLDEST=""
-for n in "${NUMBERS[@]}"; do
-  # an empty list may print as "null" depending on the gh version
-  [ -n "$n" ] && [ "$n" != null ] && OLDEST="$n"
-done
+# Capture first so a failing gh aborts (set -e) instead of reading as "no issues".
+RAW="$(gh issue list --label "$LABEL" --state open --json number --jq '.[].number')"
+NUMBERS=()
+# an empty list may print as "null" depending on the gh version
+while IFS= read -r n; do
+  [ -n "$n" ] && [ "$n" != null ] && NUMBERS+=("$n")
+done < <(sort -n <<<"$RAW")
+# numerically sorted, so the first is the oldest
+OLDEST="${NUMBERS[0]:-}"
 
 if [ "$STATE" = failure ]; then
   gh label create "$LABEL" --color B60205 --description "Nightly CI is failing" --force

@@ -135,7 +135,7 @@ function tf-init() {
     exit 1
   fi
   # do the init
-  echo "terraform $@ ${TF_ARGS[@]}"
+  echo "terraform $* ${TF_ARGS[*]}"
   terraform "$@" "${TF_ARGS[@]}"
 }
 

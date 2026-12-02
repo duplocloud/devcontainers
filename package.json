@@ -1,0 +1,11 @@
+{
+  "name": "duplocloud-devcontainers",
+  "private": true,
+  "scripts": {
+    "test": "scripts/test",
+    "test:feature": "scripts/test"
+  },
+  "devDependencies": {
+    "@devcontainers/cli": "0.91.0"
+  }
+}

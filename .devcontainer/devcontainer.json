@@ -21,6 +21,9 @@
 		"./features/direnv": {}
 	},
 	"postCreateCommand": "bash .devcontainer/post-create.sh",
+	"mounts": [
+		"source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind"
+	],
 	"runArgs": [
 		"--env-file=${localWorkspaceFolder}/.env"
 	],

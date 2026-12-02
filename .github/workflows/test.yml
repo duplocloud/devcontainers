@@ -43,6 +43,7 @@ jobs:
           json="$(scripts/ci/changed-features --base origin/main)"
         fi
         echo "$json"
+        jq -e '(.install|type=="array") and (.scenarios|type=="array") and (.global|type=="boolean") and (.unit|type=="boolean")' <<<"$json" >/dev/null || { echo "changes: malformed changed-features output: $json" >&2; exit 1; }
         {
           echo "install=$(jq -c .install <<<"$json")"
           echo "scenarios=$(jq -c .scenarios <<<"$json")"

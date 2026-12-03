@@ -17,6 +17,6 @@ check "declaration content" node -e "
   if (agy.agents.join() !== 'antigravity' || agy.includesMcp !== false) process.exit(1);
   if (d.mcp.atlassian.url !== 'https://mcp.atlassian.com/v2/mcp') process.exit(1);
 "
-check "duplo-ai reads the declaration" bash -c "set -o pipefail; duplo-ai list | grep -qi atlassian || duplo-ai sync | grep -q 'no agents available'"
+check "duplo-ai loads the atlassian declaration" bash -c 'set -o pipefail; duplo-ai list | grep -x "  atlassian" >/dev/null'
 
 _DONE=1; reportResults

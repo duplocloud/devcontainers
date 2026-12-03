@@ -19,4 +19,6 @@ check "declaration content" node -e "
   if (d.mcp.gitlab.url !== 'https://gitlab.com/api/v4/mcp') process.exit(1);
 "
 
+check "duplo-ai loads the gitlab declaration" bash -c 'set -o pipefail; duplo-ai list | grep -x "  gitlab" >/dev/null'
+
 _DONE=1; reportResults

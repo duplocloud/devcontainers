@@ -19,5 +19,6 @@ check "declaration content" node -e "
 
 check "duplocloud-mcp installed" bash -c "python3 -c 'import duplocloud.mcp' </dev/null"
 check "duploctl mcp registered" bash -c "duploctl mcp --help </dev/null"
+check "duplo-ai loads the duploctl declaration" bash -c 'set -o pipefail; duplo-ai list | grep -x "  duploctl" >/dev/null'
 
 _DONE=1; reportResults

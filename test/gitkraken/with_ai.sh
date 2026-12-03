@@ -20,4 +20,6 @@ check "declaration content" node -e "
   if (JSON.stringify(m.args) !== '[\"mcp\"]') process.exit(1);
 "
 
+check "duplo-ai loads the gitkraken declaration" bash -c 'set -o pipefail; duplo-ai list | grep -x "  gitkraken" >/dev/null'
+
 _DONE=1; reportResults

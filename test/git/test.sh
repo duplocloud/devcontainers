@@ -14,7 +14,7 @@ check "git version" git --version
 check "git-bump is installed" command -v git-bump
 check "git-setenv is installed" command -v git-setenv
 
-# Check on-create script exists
-check "on-create script exists" test -f /usr/local/share/git-on-create.sh
+# The on-create script must run cleanly
+check "git on-create exits 0" bash /usr/local/share/git-on-create.sh
 
 _DONE=1; reportResults

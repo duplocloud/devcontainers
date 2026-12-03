@@ -18,4 +18,6 @@ check "declaration content" node -e "
   if (m.headers.Authorization !== 'Bearer \${MCP_GITHUB_TOKEN}') process.exit(1);
 "
 
+check "duplo-ai loads the github declaration" bash -c 'set -o pipefail; duplo-ai list | grep -x "  github" >/dev/null'
+
 _DONE=1; reportResults

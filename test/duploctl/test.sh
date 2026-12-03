@@ -6,7 +6,7 @@ set -o pipefail
 exec </dev/null
 trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
-check "duploctl available" bash -c "command -v duploctl || python3 -c 'import duplocloud'"
+check "duploctl runs" bash -c 'duploctl version >/dev/null'
 
 DECL=/usr/local/share/duplocloud/ai.d/duploctl.json
 

@@ -24,4 +24,19 @@ if command -v zsh >/dev/null 2>&1; then
   '
 fi
 
+# Idempotency: a second run must not duplicate the include lines.
+check "gcloud on-create re-run exits 0" bash /usr/local/share/gcloud-on-create.sh
+check "bash include appears exactly once after re-run" bash -c '
+  n="$(grep -c "google-cloud-sdk/path.bash.inc" "${_REMOTE_USER_HOME:-$HOME}/.bashrc")"
+  echo "count: ${n}"
+  [ "${n}" = 1 ]
+'
+if command -v zsh >/dev/null 2>&1; then
+  check "zsh include appears exactly once after re-run" bash -c '
+    n="$(grep -c "google-cloud-sdk/path.zsh.inc" "${_REMOTE_USER_HOME:-$HOME}/.zshrc")"
+    echo "count: ${n}"
+    [ "${n}" = 1 ]
+  '
+fi
+
 _DONE=1; reportResults

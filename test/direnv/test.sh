@@ -27,4 +27,19 @@ if command -v zsh >/dev/null 2>&1; then
   '
 fi
 
+# Idempotency: a second run must not duplicate the hook.
+check "direnv on-create re-run exits 0" bash /usr/local/share/direnv-on-create.sh
+check "bash hook appears exactly once after re-run" bash -c '
+  n="$(grep -c "direnv hook bash" "${_REMOTE_USER_HOME:-$HOME}/.bashrc")"
+  echo "count: ${n}"
+  [ "${n}" = 1 ]
+'
+if command -v zsh >/dev/null 2>&1; then
+  check "zsh hook appears exactly once after re-run" bash -c '
+    n="$(grep -c "direnv hook zsh" "${_REMOTE_USER_HOME:-$HOME}/.zshrc")"
+    echo "count: ${n}"
+    [ "${n}" = 1 ]
+  '
+fi
+
 _DONE=1; reportResults

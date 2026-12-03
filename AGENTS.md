@@ -51,10 +51,10 @@ Unit tests for the `duplo-ai` CLI (Node built-ins only):
 node --test 'src/ai/scripts/duplo-ai/test/*.test.js'
 ```
 
-Install the CLI once: `npm install -g @devcontainers/cli`. Run from the repo root; `scripts/test` sets `TMPDIR` itself and fails a run that executed no checks.
+Install the pinned CLI once with `npm ci` (`scripts/test` uses `node_modules/.bin/devcontainer`). Run from the repo root; `scripts/test` sets `TMPDIR` itself and fails a run that executed no checks.
 
 ```bash
-scripts/test                       # changed features: lint, unit, install + scenarios
+scripts/test                       # changed features: lint, unit, install + scenarios (+ --global if any changed)
 scripts/test <id>                  # one feature: install on both PR images, then scenarios
 scripts/test --install-only <id>   # install tests only
 scripts/test --fast <id>           # scenarios only
@@ -62,7 +62,7 @@ scripts/test --global              # test/_global compose scenarios
 scripts/test --lint                # repo lint and host tests
 ```
 
-Scenario runs use a temporary copy of `src/` and `test/` in which the `ai-*` features use the local `ai` feature instead of `ghcr.io/duplocloud/devcontainers/ai:2`, and a `duplo-ai` fingerprint is written for the contract tests to check. Install-only runs keep the published dependency. `scripts/test --help` lists every flag.
+Scenario runs use a temporary copy of `src/` and `test/` in which the `ai-*` features use the local `ai` feature instead of `ghcr.io/duplocloud/devcontainers/ai:2`, and a `duplo-ai` fingerprint is written for the contract tests to check. Install-only and `--global` runs keep the published `ai:2`. `scripts/test --help` lists every flag.
 
 Every test script starts with the 7-line header from `.github/prompts/new-feature.prompt.md` and ends with `_DONE=1; reportResults`. Fakes are copies of `test/_fakes/recorder.sh` in `test/<id>/fakes/`.
 

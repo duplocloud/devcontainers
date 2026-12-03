@@ -401,6 +401,8 @@ is present (appends are idempotent). It deliberately does not key off the login 
 login shell, which would leave the actually-used shell unconfigured. This makes the feature work on
 zsh-based images (such as the Anthropic secure-AI reference image) as well as bash.
 
+With `autoSsh` on and no vault configured, SSH key setup is skipped with a warning and container creation continues.
+
 ## Links
 
 - [1Password CLI Documentation](https://developer.1password.com/docs/cli) - Official CLI reference and setup guides

@@ -163,7 +163,7 @@ function configure_vault() {
     echo "Warning: No vault configured!"
     echo "Set OP_VAULT (vault ID) or OP_VAULT_NAME (vault name) environment variable,"
     echo "or configure 'vaultID' or 'vault' option in devcontainer feature."
-    echo "SSH secrets will be accessed from the default vault (may fail)."
+    echo "SSH key setup is skipped until a vault is set (vault or vaultID option, or OP_VAULT)."
     return 1
   fi
   

@@ -65,6 +65,10 @@ else
       ((.dependsOn // {} | keys) + (.installsAfter // []))[]
       | select(startswith($p)) | ltrimstr($p) | split(":")[0]' "src/$1/devcontainer-feature.json"
   }
+  function scenario_features_of() { # $1=id; prints bare feature ids used by test/<id>/scenarios.json
+    [ -e "test/$1/scenarios.json" ] || return 0
+    jq -r '.[] | (.features // {}) | keys[] | select(contains("/") | not)' "test/$1/scenarios.json"
+  }
   while :; do
     added=false
     for id in "${FEATURES[@]}"; do
@@ -76,6 +80,17 @@ else
       done
     done
     [ "$added" = true ] || break
+  done
+  # one extra pass, not transitive: features whose own scenarios install a changed feature
+  # (e.g. ai-claude's scenarios install github) are selected so those scenarios re-run
+  CORE=("${CHANGED[@]}")
+  for id in "${FEATURES[@]}"; do
+    [[ " ${CHANGED[*]} " != *" $id "* ]] || continue
+    for dep in $(scenario_features_of "$id"); do
+      if [[ " ${CORE[*]} " == *" $dep "* ]]; then
+        CHANGED+=("$id"); break
+      fi
+    done
   done
 fi
 

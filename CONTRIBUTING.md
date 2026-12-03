@@ -4,7 +4,7 @@ This repo holds the DuploCloud devcontainer features. Please read this whole doc
 
 ## Development Environment
 
-Open the repo in its devcontainer (VS Code "Reopen in Container"). It installs Node, Docker-outside-of-Docker, the 1Password CLI, GitHub and GitKraken tooling, and runs `.devcontainer/post-create.sh`, which installs the `devcontainers` CLI (`npm install -g @devcontainers/cli`). The container reads a local `.env` file (`--env-file`), so create one before building.
+Open the repo in its devcontainer (VS Code "Reopen in Container"). It installs Node, Docker-outside-of-Docker, the 1Password CLI, GitHub and GitKraken tooling, and runs `.devcontainer/post-create.sh`, which installs the pinned `devcontainers` CLI (`npm ci`). The container reads a local `.env` file (`--env-file`), so create one before building.
 
 `.devcontainer/features` is a symlink to `src`, so the devcontainer consumes the features in this repo directly.
 
@@ -44,18 +44,18 @@ The [AGENTS.md](AGENTS.md) file has the full conventions, and `.github/prompts/n
 
 ## Tests
 
-Install the CLI once with `npm install -g @devcontainers/cli`, then run `scripts/test` from the repo root. It sets `TMPDIR` for Docker-outside-of-Docker and fails if a run executed no checks.
+Install the pinned CLI once with `npm ci` (`scripts/test` uses `node_modules/.bin/devcontainer`), then run `scripts/test` from the repo root. It sets `TMPDIR` for Docker-outside-of-Docker and fails if a run executed no checks.
 
 | Command | Runs |
 |---|---|
-| `scripts/test` | lint, unit tests, then install and scenario tests for features changed against `origin/main` |
+| `scripts/test` | lint, unit tests, then install and scenario tests for features changed against `origin/main`, plus `--global` when any feature changed |
 | `scripts/test <id>...` | install tests on both PR images, then scenarios, for those features |
 | `scripts/test --install-only <id>` | install tests only |
 | `scripts/test --fast <id>` | scenario tests only |
 | `scripts/test --global` | the `test/_global/` compose scenarios |
 | `scripts/test --lint` / `--unit` | repo lint and host tests / `duplo-ai` unit tests |
 
-`scripts/test --help` lists the rest. Scenario runs use a temporary copy of `src/` and `test/` in which the `ai-*` features use the local `ai` feature instead of `ghcr.io/duplocloud/devcontainers/ai:2` (and a `duplo-ai` fingerprint is written for the contract tests to check); install-only runs keep the published dependency.
+`scripts/test --help` lists the rest. Scenario runs use a temporary copy of `src/` and `test/` in which the `ai-*` features use the local `ai` feature instead of `ghcr.io/duplocloud/devcontainers/ai:2` (and a `duplo-ai` fingerprint is written for the contract tests to check); install-only and `--global` runs keep the published dependency.
 
 - Every test script starts with the 7-line header from `.github/prompts/new-feature.prompt.md` and ends with `_DONE=1; reportResults`. Lint enforces both.
 - Tests that need a CLI put a fake on `PATH` from `test/<id>/fakes/`, a copy of `test/_fakes/recorder.sh`. Lint checks the copy is identical.

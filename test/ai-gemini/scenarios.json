@@ -16,11 +16,16 @@
       }
     }
   },
-  "with_atlassian": {
+  "contract_sync": {
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
+      "ai": {},
       "atlassian": {},
+      "github": {},
       "ai-gemini": {}
+    },
+    "remoteEnv": {
+      "MCP_GITHUB_TOKEN": "canary-leg8-7f3a"
     }
   }
 }

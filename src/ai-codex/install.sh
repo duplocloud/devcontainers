@@ -40,7 +40,7 @@ JSON
 }
 
 # Codex stays on npm; the ai feature (a dependency) provides Node.js 22+.
-npm install -g @openai/codex
+npm install -g --fetch-retries 5 --fetch-retry-mintimeout 10000 --fetch-retry-maxtimeout 60000 @openai/codex
 if ! command -v codex > /dev/null 2>&1; then
   echo "ERROR: codex is not on PATH after install" >&2
   exit 1

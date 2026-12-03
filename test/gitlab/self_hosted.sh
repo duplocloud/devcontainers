@@ -15,6 +15,8 @@ check "declaration content" node -e "
   if (d.mcp.gitlab.type !== 'http') process.exit(1);
   if (d.mcp.gitlab.url !== 'https://gitlab.example.com/api/v4/mcp') process.exit(1);
 "
-check "on-create configures the host" bash -c "bash /usr/local/share/gitlab-on-create.sh && [ \"\$(glab config get host --global)\" = gitlab.example.com ]"
+host="$(glab config get host --global </dev/null 2>&1)" || echo "glab config get failed"
+echo "glab host: $host"
+check "up-time hook configured the host" test "$host" = gitlab.example.com
 
 _DONE=1; reportResults

@@ -27,7 +27,7 @@ This gives you access to all documentation links, feature details, and project s
 
 ### Testing Features
 - Create test files in `test/<feature-name>/test.sh`
-- Use `devcontainer features test` command
+- Run tests with `scripts/test <feature-name>`; every test script starts with the 7-line header from `.github/prompts/new-feature.prompt.md` and ends with `_DONE=1; reportResults`
 - Validate with scenarios.json when needed
 
 ### Using Features

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Runs every scripts/ci/test/*.test.sh with bash.
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$DIR/../../.." && pwd)"
+cd "$ROOT" || exit 1
+
+FAILED=0
+FOUND=0
+for file in scripts/ci/test/*.test.sh; do
+  [ -e "$file" ] || continue
+  FOUND=$((FOUND + 1))
+  if bash "$file"; then
+    echo "ok $file"
+  else
+    echo "FAIL $file"
+    FAILED=$((FAILED + 1))
+  fi
+done
+
+if [ "$FOUND" -eq 0 ]; then
+  echo "no test files"
+  exit 1
+fi
+[ "$FAILED" -eq 0 ] || exit 1

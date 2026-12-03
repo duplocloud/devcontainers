@@ -14,8 +14,8 @@ fi
 
 # Check if feature is enabled
 if [ "${OP_ENABLED:-true}" = "false" ]; then
-    echo "1Password CLI feature is disabled, skipping configuration."
-    exit 0
+  echo "1Password CLI feature is disabled, skipping configuration."
+  exit 0
 fi
 
 # Target every installed shell's interactive rc file, not just the login shell's. Images often
@@ -163,7 +163,7 @@ function configure_vault() {
     echo "Warning: No vault configured!"
     echo "Set OP_VAULT (vault ID) or OP_VAULT_NAME (vault name) environment variable,"
     echo "or configure 'vaultID' or 'vault' option in devcontainer feature."
-    echo "SSH secrets will be accessed from the default vault (may fail)."
+    echo "SSH key setup is skipped until a vault is set (vault or vaultID option, or OP_VAULT)."
     return 1
   fi
   
@@ -426,15 +426,17 @@ function configure_auto_ssh() {
   
   echo "Found ${#secrets[@]} SSH secret(s) to configure"
   
+  local failed=false
   for secret in "${secrets[@]}"; do
     # Trim whitespace
     secret=$(echo "$secret" | xargs)
     if [ -n "$secret" ]; then
-      configure_ssh_key "$secret" || true
+      configure_ssh_key "$secret" || failed=true
     fi
   done
-  
+
   echo "SSH key configuration complete"
+  [ "$failed" = "false" ]
 }
 
 # Ensure known_hosts file exists
@@ -468,9 +470,13 @@ persist_line "op-session\.env" "$session_env_line"
 
 if [ "$OP_AUTHENTICATED" = "true" ]; then
   echo "1Password authenticated via: $OP_AUTH_METHOD"
-  configure_vault
+  ssh_warning="Warning: SSH key setup incomplete; re-run bash /usr/local/share/onepassword-on-create.sh after fixing the 1Password settings."
   ensure_known_hosts
-  configure_auto_ssh
+  if configure_vault; then
+    configure_auto_ssh || echo "$ssh_warning"
+  elif [ "$AUTOSSH" = "true" ]; then
+    echo "$ssh_warning"
+  fi
 else
   echo "Warning: No 1Password authentication available"
   echo "Only the CLI has been installed. To use 1Password features, configure one of:"

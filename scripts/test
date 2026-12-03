@@ -1,0 +1,266 @@
+#!/usr/bin/env bash
+# One entry point for running feature tests locally and in CI.
+# Run `scripts/test --help` for usage.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PINNED="$(jq -r '.devDependencies["@devcontainers/cli"]' "$ROOT/package.json")"
+PR_IMAGES=(debian:13 mcr.microsoft.com/devcontainers/base:ubuntu-24.04)
+LOG="$(mktemp)"
+LOCAL_COPY=""
+trap 'rm -f "$LOG"; [ -z "$LOCAL_COPY" ] || rm -rf "$LOCAL_COPY"' EXIT
+AI_REF="ghcr.io/duplocloud/devcontainers/ai:2"
+
+IDS=()
+IMAGES=()
+SCENARIO=""
+INSTALL_ONLY=0
+FAST=0
+KEEP=0
+GLOBAL=0
+LINT=0
+UNIT=0
+FAILED=0
+RAN=0
+CLI=""
+
+function usage() {
+  cat <<USAGE
+Usage: scripts/test [flags] [<feature-id>...]
+
+With ids and no mode flag: install tests (L2) on both PR images, then scenarios (L3).
+With nothing: detects changed features against origin/main, then runs lint, unit
+tests, and the install + scenario tests for each changed feature.
+
+Flags:
+  --install-only    Install tests only (L2)
+  --fast            Scenario tests only (L3)
+  --image <img>     Image for install tests; repeatable, replaces the PR images
+  --scenario <s>    Only scenarios matching <s> (with --global, replaces compose_)
+  --keep            Keep test containers and print a docker exec line for each
+  --global          Run the global compose_ scenarios
+  --lint            Run scripts/ci/lint, then the host tests (scripts/ci/test/run)
+  --unit            Run the duplo-ai node unit tests
+  -h, --help        Show this help
+
+Scenario runs (--fast, and the L3 step of a feature run) use a temporary copy of
+src/ and test/ under TMPDIR, never the working tree. In the copy the ai-* features
+no longer dependsOn $AI_REF (it would install the published duplo-ai after, and over,
+the local one) and every scenario that lists an ai-* feature gets the local "ai" feature
+first, so the contract tests exercise this checkout's duplo-ai. Install tests (--install-only,
+L2) and --global runs use the working tree as is and keep the published dependency.
+USAGE
+}
+
+function fail_usage() {
+  echo "ERROR: $1" >&2
+  usage >&2
+  exit 2
+}
+
+function parse_args() {
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage; exit 0 ;;
+      --install-only) INSTALL_ONLY=1 ;;
+      --fast) FAST=1 ;;
+      --keep) KEEP=1 ;;
+      --global) GLOBAL=1 ;;
+      --lint) LINT=1 ;;
+      --unit) UNIT=1 ;;
+      --image)
+        [ $# -ge 2 ] || fail_usage "--image needs a value"
+        IMAGES+=("$2"); shift ;;
+      --scenario)
+        [ $# -ge 2 ] || fail_usage "--scenario needs a value"
+        SCENARIO="$2"; shift ;;
+      -*) fail_usage "unknown flag: $1" ;;
+      *) IDS+=("$1") ;;
+    esac
+    shift
+  done
+  [ "$INSTALL_ONLY" -eq 0 ] || [ "$FAST" -eq 0 ] || fail_usage "--install-only and --fast are exclusive"
+  [ "${#IMAGES[@]}" -gt 0 ] || IMAGES=("${PR_IMAGES[@]}")
+}
+
+# Docker-outside-of-Docker: the CLI hands TMPDIR paths to the host daemon.
+function setup_dood() {
+  [ -n "${LOCAL_WORKSPACE_FOLDER:-}" ] || return 0
+  local base="${WORKSPACE_FOLDER:-$ROOT}" rel host
+  rel="${ROOT#"$base"}"
+  host="$LOCAL_WORKSPACE_FOLDER$rel"
+  if ! [ "$host/scripts/test" -ef "$ROOT/scripts/test" ]; then
+    echo "ERROR: Docker-outside-of-Docker: $host is not visible in this container." \
+      'Add "mounts": ["source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind"]' \
+      "to .devcontainer/devcontainer.json and rebuild." >&2
+    exit 1
+  fi
+  export TMPDIR="$host/.devc-tmp"
+  mkdir -p "$TMPDIR"
+}
+
+function resolve_cli() {
+  if [ -n "${DEVCONTAINER:-}" ]; then
+    CLI="$DEVCONTAINER"
+  elif [ -x "$ROOT/node_modules/.bin/devcontainer" ]; then
+    CLI="$ROOT/node_modules/.bin/devcontainer"
+  else
+    CLI="devcontainer"
+    local found
+    found="$("$CLI" --version 2>/dev/null)" || true
+    if [ "$found" != "$PINNED" ]; then
+      echo "WARNING: devcontainer CLI ${found:-not found} differs from pinned $PINNED; run npm ci" >&2
+    fi
+  fi
+}
+
+# Runs the CLI, tees the output to a log, and fails when nothing executed,
+# when a started check has no result (truncated output), or when a test script
+# was killed before reportResults (the CLI still reports it as Passed; the
+# script's own EXIT trap cannot run when the shell gets SIGKILL).
+function run_cli() {
+  local rc
+  echo "+ devcontainer $*"
+  : > "$LOG"
+  (cd "${RUN_DIR:-$ROOT}" && "$CLI" "$@") 2>&1 | tee "$LOG"
+  rc="${PIPESTATUS[0]}"
+  RAN=$((RAN + 1))
+  if [ "$rc" -eq 0 ]; then
+    local started finished reported reached
+    started="$(grep -c "Testing '" "$LOG")" || true
+    finished="$(grep -Ec "(Passed '.*'!|check failed\.)" "$LOG")" || true
+    if [ "$started" -eq 0 ] || ! grep -Eq "(Passed|Failed): +'" "$LOG"; then
+      echo "ERROR: no tests executed"
+      rc=1
+    elif [ "$finished" -lt "$started" ]; then
+      echo "ERROR: test run truncated: $started checks started, $finished finished"
+      rc=1
+    else
+      reported="$(grep -Ec "Passed: +'" "$LOG")" || true
+      reached="$(grep -c 'Test Passed!' "$LOG")" || true
+      if [ "$reached" -lt "$reported" ]; then
+        echo "ERROR: test script ended before reportResults: $reported reported Passed, $reached reached reportResults"
+        rc=1
+      fi
+    fi
+  fi
+  [ "$rc" -eq 0 ] || FAILED=$((FAILED + 1))
+}
+
+# Fingerprint of a duplo-ai package dir: sha256 of the sorted per-file sha256 lines of bin/ and
+# lib/. contract_sync computes the same value over the installed package, so keep the two
+# commands identical.
+function duplo_ai_fingerprint() # $1=dir
+{
+  (cd "$1" && find bin lib -type f | LC_ALL=C sort | xargs sha256sum) | sha256sum | cut -d' ' -f1
+}
+
+# Copies src/ and test/ to a temp dir, then in the copy: drops the ai-* features'
+# dependsOn on the published ai feature and adds the local "ai" feature (first) to every
+# scenario that lists an ai-* feature, and writes the checkout's duplo-ai fingerprint to
+# test/ai-*/expected/duplo-ai.fingerprint (the container cannot see the checkout). Sets LOCAL_COPY. The working tree is not touched.
+function make_local_copy() {
+  local json scen tmp fp dir
+  LOCAL_COPY="$(mktemp -d "${TMPDIR:-/tmp}/devc-local-ai.XXXXXX")"
+  cp -a "$ROOT/src" "$ROOT/test" "$LOCAL_COPY/"
+  for json in "$LOCAL_COPY"/src/*/devcontainer-feature.json; do
+    tmp="$json.tmp"
+    jq --arg ref "$AI_REF" \
+      'if .dependsOn[$ref] then del(.dependsOn[$ref]) | (if .dependsOn == {} then del(.dependsOn) else . end) | .installsAfter = ((.installsAfter // []) + ["./ai"]) else . end' \
+      "$json" > "$tmp" && mv "$tmp" "$json"
+  done
+  fp="$(duplo_ai_fingerprint "$ROOT/src/ai/scripts/duplo-ai")"
+  for dir in "$LOCAL_COPY"/test/ai-*/expected; do
+    [ ! -d "$dir" ] || echo "$fp" > "$dir/duplo-ai.fingerprint"
+  done
+  for scen in "$LOCAL_COPY"/test/*/scenarios.json; do
+    tmp="$scen.tmp"
+    jq 'map_values(if ((.features | keys | any(startswith("ai-"))) and (.features | has("ai") | not)) then .features = ({ai: {}} + .features) else . end)' \
+      "$scen" > "$tmp" && mv "$tmp" "$scen"
+  done
+}
+
+function run_install() {
+  local id="$1" image extra=()
+  [ "$KEEP" -eq 0 ] || extra+=(--preserve-test-containers)
+  for image in "${IMAGES[@]}"; do
+    run_cli features test . -f "$id" --skip-scenarios -i "$image" "${extra[@]}"
+  done
+}
+
+function run_scenarios() {
+  local id="$1" extra=()
+  if [ ! -f "$ROOT/test/$id/scenarios.json" ]; then
+    echo "note: test/$id/scenarios.json not found; skipping scenarios for $id"
+    return 0
+  fi
+  [ "$KEEP" -eq 0 ] || extra+=(--preserve-test-containers)
+  [ -z "$SCENARIO" ] || extra+=(--filter "$SCENARIO")
+  [ -n "$LOCAL_COPY" ] || make_local_copy
+  RUN_DIR="$LOCAL_COPY" run_cli features test . -f "$id" --skip-autogenerated --skip-duplicated "${extra[@]}"
+}
+
+function run_feature() {
+  local id="$1"
+  [ "$FAST" -eq 1 ] || run_install "$id"
+  [ "$INSTALL_ONLY" -eq 1 ] || run_scenarios "$id"
+}
+
+function run_global() {
+  local extra=()
+  [ "$KEEP" -eq 0 ] || extra+=(--preserve-test-containers)
+  run_cli features test . --global-scenarios-only --filter "${SCENARIO:-compose_}" "${extra[@]}"
+}
+
+function run_lint() {
+  echo "+ scripts/ci/lint"
+  "$ROOT/scripts/ci/lint" || FAILED=$((FAILED + 1))
+  echo "+ scripts/ci/test/run"
+  "$ROOT/scripts/ci/test/run" || FAILED=$((FAILED + 1))
+}
+
+function run_unit() {
+  echo "+ node --test src/ai/scripts/duplo-ai/test/*.test.js"
+  (cd "$ROOT" && node --test 'src/ai/scripts/duplo-ai/test/*.test.js') || FAILED=$((FAILED + 1))
+}
+
+function print_keep() {
+  local name
+  [ "$KEEP" -eq 1 ] || return 0
+  while IFS= read -r name; do
+    [ -z "$name" ] || echo "docker exec -it $name bash"
+  done < <(docker ps --filter label=devcontainer.is_test_run=true --format '{{.Names}}')
+}
+
+function main() {
+  parse_args "$@"
+  setup_dood
+  # Host-only runs (--lint/--unit) never call the CLI
+  if [ "${#IDS[@]}" -gt 0 ] || [ "$GLOBAL" -eq 1 ] || { [ "$LINT" -eq 0 ] && [ "$UNIT" -eq 0 ]; }; then
+    resolve_cli
+  fi
+
+  local explicit=0 json id
+  if [ "${#IDS[@]}" -eq 0 ] && [ "$GLOBAL" -eq 0 ] && [ "$LINT" -eq 0 ] && [ "$UNIT" -eq 0 ]; then
+    json="$("$ROOT/scripts/ci/changed-features" --base origin/main)" || exit $?
+    echo "$json"
+    LINT=1
+    [ "$(jq -r .unit <<<"$json")" != true ] || UNIT=1
+    [ "$(jq -r .global <<<"$json")" != true ] || GLOBAL=1
+    mapfile -t IDS < <(jq -r '.install[]' <<<"$json")
+  else
+    explicit=1
+  fi
+
+  [ "$LINT" -eq 0 ] || run_lint
+  [ "$UNIT" -eq 0 ] || run_unit
+  for id in "${IDS[@]}"; do run_feature "$id"; done
+  [ "$GLOBAL" -eq 0 ] || run_global
+
+  if [ "$explicit" -eq 1 ] && [ "${#IDS[@]}" -gt 0 ] && [ "$RAN" -eq 0 ]; then
+    echo "ERROR: no tests executed"
+    FAILED=$((FAILED + 1))
+  fi
+  print_keep
+  [ "$FAILED" -eq 0 ] || { echo "FAILED: $FAILED run(s) failed"; exit 1; }
+}
+
+main "$@"

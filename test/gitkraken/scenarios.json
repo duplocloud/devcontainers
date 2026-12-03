@@ -1,13 +1,13 @@
 {
   "with_ai": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "ai": {},
       "gitkraken": {}
     }
   },
   "ai_disabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "gitkraken": {
         "ai": false

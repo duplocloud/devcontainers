@@ -1,6 +1,6 @@
 {
   "with_version": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "duploctl": {
         "version": "v0.3.8"
@@ -16,14 +16,14 @@
     }
   },
   "with_ai": {
-    "image": "mcr.microsoft.com/devcontainers/python:3",
+    "image": "mcr.microsoft.com/devcontainers/python:3-3.13",
     "features": {
       "ai": {},
       "duploctl": {}
     }
   },
   "ai_disabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "duploctl": {
         "ai": false
@@ -31,7 +31,7 @@
     }
   },
   "pinned_on_python": {
-    "image": "mcr.microsoft.com/devcontainers/python:3",
+    "image": "mcr.microsoft.com/devcontainers/python:3-3.13",
     "features": {
       "duploctl": {
         "version": "v0.3.8"

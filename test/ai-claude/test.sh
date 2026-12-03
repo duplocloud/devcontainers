@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -e
-
 # shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
 # Checks a command as root: directly when the test already runs as root,
 # else with sudo -n. Images without sudo (and not root) skip the check.
@@ -22,8 +24,9 @@ function root_check() # $1=label, rest=command
 check "claude runs as the remote user" claude --version
 root_check "claude runs as root" claude --version
 check "claude is linked into /usr/local/bin" test -L /usr/local/bin/claude
-check "claude is not an npm install" bash -c '! npm list -g @anthropic-ai/claude-code'
+check "npm present" command -v npm
+check "claude is not an npm install" bash -c 'set -o pipefail; ! npm list -g @anthropic-ai/claude-code'
 check "agent options written" test -f /usr/local/share/duplocloud/ai-agents/claude.json
 check "duplo-ai installed" duplo-ai --version
 
-reportResults
+_DONE=1; reportResults

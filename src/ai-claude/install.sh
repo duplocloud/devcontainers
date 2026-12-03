@@ -26,12 +26,30 @@ function ensure_packages() # $@=packages
   fi
 }
 
+# Run a command up to N times, sleeping 3s, 6s, ... between failures. Returns
+# the last exit code.
+function retry() # $1=attempts, rest=command
+{
+  local attempts="$1" attempt=1 rc=0
+  shift
+  while true; do
+    "$@" && return 0
+    rc=$?
+    [ "${attempt}" -lt "${attempts}" ] || return "${rc}"
+    echo "WARNING: attempt ${attempt}/${attempts} failed (exit ${rc}); retrying in $((3 * attempt))s" >&2
+    sleep "$((3 * attempt))"
+    attempt=$((attempt + 1))
+  done
+}
+
 # Run the official native installer as the remote user (it refuses to run
 # under sudo) and link the binary onto everyone's PATH.
 function install_claude()
 {
   local claude_bin="${USER_HOME}/.local/bin/claude"
-  su "${USER_NAME}" -c "cd ~ && curl -fsSL --retry 3 --max-time 120 ${INSTALLER_URL} | bash"
+  # Download to a file first: `curl | bash` exits 0 when curl fails, so a retry
+  # could never trigger.
+  retry 3 su "${USER_NAME}" -c "cd ~ && curl -fsSL --retry 3 --max-time 120 -o ~/.claude-install.sh ${INSTALLER_URL} && bash ~/.claude-install.sh; rc=\$?; rm -f ~/.claude-install.sh; exit \$rc"
   if [ ! -x "${claude_bin}" ]; then
     echo "ERROR: the installer did not create ${claude_bin}" >&2
     exit 1

@@ -1,0 +1,28 @@
+{
+  "jit_admin": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "aws-cli": {
+        "jit": true,
+        "jitAdmin": true
+      }
+    }
+  },
+  "jit_interactive_no_tty": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "aws-cli": {
+        "jit": true,
+        "jitInteractive": true
+      }
+    }
+  },
+  "jit_disabled": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "aws-cli": {
+        "jit": false
+      }
+    }
+  }
+}

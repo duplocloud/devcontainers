@@ -1,0 +1,10 @@
+{
+  "plugins": [
+    "https://github.com/atlassian/atlassian-mcp-server"
+  ],
+  "mcp": [
+    "atlassian",
+    "duploctl",
+    "gitkraken"
+  ]
+}

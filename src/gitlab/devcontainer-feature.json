@@ -1,7 +1,7 @@
 {
   "name": "GitLab",
   "id": "gitlab",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Installs the GitLab CLI (glab) and the GitLab Workflow VS Code extension, supports self-hosted GitLab, and declares the GitLab plugin and MCP server for AI agents",
   "documentationURL": "https://github.com/duplocloud/devcontainers/tree/main/src/gitlab",
   "options": {

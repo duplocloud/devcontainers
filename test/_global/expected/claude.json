@@ -1,0 +1,12 @@
+{
+  "plugins": [
+    "atlassian@claude-plugins-official",
+    "gitkraken@claude-plugins-official"
+  ],
+  "mcp": [
+    "duploctl",
+    "github",
+    "gitlab",
+    "my-own"
+  ]
+}

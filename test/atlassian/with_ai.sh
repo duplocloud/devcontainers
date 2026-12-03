@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -e
-
 # shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
 DECL=/usr/local/share/duplocloud/ai.d/atlassian.json
 
@@ -15,6 +17,6 @@ check "declaration content" node -e "
   if (agy.agents.join() !== 'antigravity' || agy.includesMcp !== false) process.exit(1);
   if (d.mcp.atlassian.url !== 'https://mcp.atlassian.com/v2/mcp') process.exit(1);
 "
-check "duplo-ai reads the declaration" bash -c "duplo-ai list | grep -qi atlassian || duplo-ai sync | grep -q 'no agents available'"
+check "duplo-ai loads the atlassian declaration" bash -c 'set -o pipefail; duplo-ai list | grep -x "  atlassian" >/dev/null'
 
-reportResults
+_DONE=1; reportResults

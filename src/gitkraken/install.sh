@@ -3,6 +3,24 @@ set -e
 
 echo "Installing GitKraken CLI..."
 
+# Reject anything that is not latest or a release version before any download.
+function validate_version() # $1=version
+{
+  if ! [[ "$1" =~ ^v?[0-9]+(\.[0-9]+){1,3}$ ]]; then
+    echo "ERROR: invalid version '$1': use latest or a release version such as 1.2.3" >&2
+    exit 1
+  fi
+}
+
+# GitKraken CLI version: "latest" or a specific version, with or without a leading v
+GK_VERSION="${VERSION:-latest}"
+if [ "${GK_VERSION}" != "latest" ]; then
+  validate_version "${GK_VERSION}"
+  GK_FROM=pin
+else
+  GK_FROM=redirect
+fi
+
 # Ensure curl and unzip are available
 if ! command -v curl &> /dev/null; then
   apt-get update && apt-get install -y curl
@@ -22,16 +40,14 @@ function resolve_latest_tag() # $1=owner/repo
   local tag
   url="$(curl -fsSLI --retry 3 --max-time 30 -o /dev/null -w '%{url_effective}' "https://github.com/${repo}/releases/latest")" || return 1
   tag="${url##*/}"
-  [[ "${tag}" =~ ^v?[0-9]+\.[0-9]+ ]] || return 1
+  [[ "${tag}" =~ ^v?[0-9]+(\.[0-9]+){1,3}$ ]] || return 1
   printf '%s\n' "${tag}"
 }
 
-# GitKraken CLI version: "latest" or a specific version, with or without a leading v
-GK_VERSION="${VERSION:-latest}"
 if [ "${GK_VERSION}" = "latest" ]; then
   GK_TAG="$(resolve_latest_tag gitkraken/gk-cli)" || GK_TAG=""
   if [ -z "${GK_TAG}" ]; then
-    echo "ERROR: could not resolve the latest GitKraken CLI release"
+    echo "ERROR: could not resolve the latest GitKraken CLI release" >&2
     exit 1
   fi
   GK_VERSION="${GK_TAG}"
@@ -100,8 +116,15 @@ rm -rf "${TMP_DIR}"
 if command -v gk &> /dev/null; then
   echo "GitKraken CLI installed successfully!"
   gk --version
+  # Record what was installed and how it was resolved, for tests and support.
+  mkdir -p /usr/local/etc
+  cat <<CONF > /usr/local/etc/gitkraken-feature.conf
+RESOLVED_VERSION="${GK_VERSION}"
+RESOLVED_FROM="${GK_FROM}"
+CONF
+  chmod 644 /usr/local/etc/gitkraken-feature.conf
 else
-  echo "ERROR: GitKraken CLI installation failed"
+  echo "ERROR: GitKraken CLI installation failed" >&2
   exit 1
 fi
 

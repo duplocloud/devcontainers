@@ -1,6 +1,6 @@
 {
   "id": "ai-claude",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "name": "Claude Code AI",
   "description": "Anthropic's Claude Code CLI (native build) with VS Code integration, plus the plugins and MCP servers other features declare",
   "options": {

@@ -51,7 +51,7 @@ src/<feature-name>/
 └── (optional additional files)
 
 test/<feature-name>/
-├── test.sh                    # Test script
+├── test.sh                    # Test script (7-line header, ends with _DONE=1; reportResults)
 └── scenarios.json             # (if multiple test scenarios needed)
 ```
 
@@ -102,21 +102,24 @@ Mark todo 3 as completed after creating all files.
 Mark todo 4 as in-progress.
 
 ### Create `test/<feature-name>/test.sh`
+Start with exactly these 7 lines and end with `_DONE=1; reportResults`:
 ```bash
-#!/bin/bash
+#!/usr/bin/env bash
 set -e
-
-# Test that the feature installed correctly
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
 check "<test-name>" <command-to-test>
 
-reportResults
+_DONE=1; reportResults
 ```
 
 ### Run tests
 ```bash
-devcontainer features test -f <feature-name> .
+scripts/test <feature-name>
 ```
 
 Mark todo 4 as completed after tests pass.

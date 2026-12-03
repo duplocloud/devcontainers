@@ -1,19 +1,19 @@
-#!/bin/bash
-
-# This test file will be executed against an auto-generated devcontainer.json that
-# includes the 'github' Feature with no options.
-#
-# For more information, see: https://github.com/devcontainers/cli/blob/main/docs/features/test.md
-
+#!/usr/bin/env bash
 set -e
-
-# Import test library bundled with the devcontainer CLI
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
 # Feature-specific tests
 check "gh is installed" command -v gh
-check "gh version" gh --version
-check "gh newer than old pin" bash -c "v=\$(gh --version | head -1 | awk '{print \$3}'); [ \"\$(printf '%s\n' 2.106.0 \"\$v\" | sort -V | head -1)\" = 2.106.0 ]"
+
+# shellcheck disable=SC1091
+source /usr/local/etc/github-feature.conf
+echo "resolved ${RESOLVED_VERSION} from ${RESOLVED_FROM}"
+check "version resolved from the latest redirect" test "${RESOLVED_FROM}" = redirect
+check "gh is the resolved version" bash -c 'set -o pipefail; v="$(gh --version | head -1)"; echo "gh: ${v} resolved: $1"; [[ "${v}" == *"gh version $1 "* ]]' _ "${RESOLVED_VERSION}"
 
 DECL=/usr/local/share/duplocloud/ai.d/github.json
 # Node is not in the base image; with_ai.sh parses the JSON properly.
@@ -23,5 +23,4 @@ check "ai.d is world readable" bash -c "[ \"\$(stat -c %a /usr/local/share/duplo
 check "declaration names the MCP url" grep -q '"url": "https://api.githubcopilot.com/mcp/"' "${DECL}"
 check "token reference is literal" grep -qF '${MCP_GITHUB_TOKEN}' "${DECL}"
 
-# Report results
-reportResults
+_DONE=1; reportResults

@@ -48,10 +48,16 @@ To enable interactive mode (useful for caching credentials), set `jitInteractive
 }
 ```
 
+Without a TTY (for example during container creation), `--interactive` is skipped with a warning.
+
 ### Requirements
 
 - Duploctl must be installed and properly configured
 - The duploctl feature should be installed before aws-cli (handled automatically via `installsAfter`)
+
+### Without credentials
+
+If duploctl is missing or `duploctl jit update_aws_config` fails (for example because you have not signed in), the feature prints a warning with the command to run later (`duploctl jit update_aws_config <profile>`) and carries on. It never fails container creation.
 
 ### Environment Variables
 
@@ -78,7 +84,7 @@ The generated command inherits the `--host`, `--admin`, and `--interactive` flag
 
 ### Troubleshooting
 
-If you see errors during container creation, you probably don't have [Duplocloud credentials configured](https://cli.duplocloud.com/). 
+If you see a duploctl warning during container creation, you probably don't have [Duplocloud credentials configured](https://cli.duplocloud.com/). 
 
 ### Manual Configuration
 

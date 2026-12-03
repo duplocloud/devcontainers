@@ -1,6 +1,6 @@
 {
   "copilot_install_smoke": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "git": {},
       "github": {
@@ -9,7 +9,7 @@
     }
   },
   "with_version": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "git": {},
       "github": {
@@ -18,7 +18,7 @@
     }
   },
   "with_ai": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "ai": {},
       "git": {},
@@ -26,7 +26,7 @@
     }
   },
   "ai_disabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "git": {},
       "github": {

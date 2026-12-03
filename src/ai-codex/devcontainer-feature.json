@@ -1,6 +1,6 @@
 {
   "id": "ai-codex",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "name": "OpenAI Codex AI",
   "description": "OpenAI's Codex CLI with VS Code integration, plus the plugins and MCP servers other features declare",
   "options": {

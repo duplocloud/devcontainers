@@ -1,14 +1,10 @@
-#!/bin/bash
-
-# This test file will be executed against an auto-generated devcontainer.json that
-# includes the 'git' Feature with no options.
-#
-# For more information, see: https://github.com/devcontainers/cli/blob/main/docs/features/test.md
-
+#!/usr/bin/env bash
 set -e
-
-# Import test library bundled with the devcontainer CLI
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
 # Feature-specific tests
 check "git is installed" command -v git
@@ -18,8 +14,7 @@ check "git version" git --version
 check "git-bump is installed" command -v git-bump
 check "git-setenv is installed" command -v git-setenv
 
-# Check on-create script exists
-check "on-create script exists" test -f /usr/local/share/git-on-create.sh
+# The on-create script must run cleanly
+check "git on-create exits 0" bash /usr/local/share/git-on-create.sh
 
-# Report results
-reportResults
+_DONE=1; reportResults

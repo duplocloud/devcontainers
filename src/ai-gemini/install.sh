@@ -27,10 +27,26 @@ function ensure_packages() # $@=packages
   fi
 }
 
+# Run a command up to N times, sleeping 3s, 6s, ... between failures. Returns
+# the last exit code.
+function retry() # $1=attempts, rest=command
+{
+  local attempts="$1" attempt=1 rc=0
+  shift
+  while true; do
+    "$@" && return 0
+    rc=$?
+    [ "${attempt}" -lt "${attempts}" ] || return "${rc}"
+    echo "WARNING: attempt ${attempt}/${attempts} failed (exit ${rc}); retrying in $((3 * attempt))s" >&2
+    sleep "$((3 * attempt))"
+    attempt=$((attempt + 1))
+  done
+}
+
 # Gemini CLI from npm; the ai feature (a dependency) provides Node.js 22+.
 function install_gemini()
 {
-  npm install -g @google/gemini-cli
+  npm install -g --fetch-retries 5 --fetch-retry-mintimeout 10000 --fetch-retry-maxtimeout 60000 @google/gemini-cli
   if command -v gemini > /dev/null 2>&1; then
     echo "Gemini CLI $(gemini --version 2>&1 || echo "(version check failed)") installed at $(command -v gemini)"
   else
@@ -44,7 +60,9 @@ function install_gemini()
 function install_agy()
 {
   local agy_bin="${USER_HOME}/.local/bin/agy"
-  su "${USER_NAME}" -c "cd ~ && curl -fsSL --retry 3 --max-time 120 ${AGY_INSTALLER_URL} | bash"
+  # Download to a file first: `curl | bash` exits 0 when curl fails, so a retry
+  # could never trigger.
+  retry 3 su "${USER_NAME}" -c "cd ~ && curl -fsSL --retry 3 --max-time 120 -o ~/.agy-install.sh ${AGY_INSTALLER_URL} && bash ~/.agy-install.sh; rc=\$?; rm -f ~/.agy-install.sh; exit \$rc"
   if [ ! -x "${agy_bin}" ]; then
     echo "ERROR: the Antigravity installer did not create ${agy_bin}" >&2
     exit 1

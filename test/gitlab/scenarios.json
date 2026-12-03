@@ -1,13 +1,21 @@
 {
   "with_ai": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "ai": {},
       "gitlab": {}
     }
   },
+  "with_version": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "gitlab": {
+        "version": "1.134.0"
+      }
+    }
+  },
   "self_hosted": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "ai": {},
       "gitlab": {
@@ -16,7 +24,7 @@
     }
   },
   "ai_disabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "gitlab": {
         "ai": false

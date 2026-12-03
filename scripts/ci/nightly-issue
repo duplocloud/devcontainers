@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Usage: nightly-issue <success|failure> <run-url>
+# Keeps one open "ci-nightly" issue in sync with the nightly result. Needs gh
+# and GH_TOKEN (issues: write) in the environment.
+set -euo pipefail
+
+LABEL="ci-nightly"
+STATE="${1:-}"
+RUN_URL="${2:-}"
+if { [ "$STATE" != success ] && [ "$STATE" != failure ]; } || [ -z "$RUN_URL" ]; then
+  echo "usage: nightly-issue <success|failure> <run-url>" >&2
+  exit 2
+fi
+
+# Capture first so a failing gh aborts (set -e) instead of reading as "no issues".
+RAW="$(gh issue list --label "$LABEL" --state open --json number --jq '.[].number')"
+NUMBERS=()
+# an empty list may print as "null" depending on the gh version
+while IFS= read -r n; do
+  [ -n "$n" ] && [ "$n" != null ] && NUMBERS+=("$n")
+done < <(sort -n <<<"$RAW")
+# numerically sorted, so the first is the oldest
+OLDEST="${NUMBERS[0]:-}"
+
+if [ "$STATE" = failure ]; then
+  gh label create "$LABEL" --color B60205 --description "Nightly CI is failing" --force
+  # With duplicates open, comment on the oldest only.
+  if [ -n "$OLDEST" ]; then
+    gh issue comment "$OLDEST" --body "Still failing: ${RUN_URL}"
+  else
+    gh issue create --title "Nightly CI failing" --label "$LABEL" --body "Nightly run failed: ${RUN_URL}"
+  fi
+else
+  # Close every open one so duplicates self-heal.
+  for n in "${NUMBERS[@]}"; do
+    [ -n "$n" ] && [ "$n" != null ] || continue
+    gh issue close "$n" --comment "Passing again: ${RUN_URL}"
+  done
+fi

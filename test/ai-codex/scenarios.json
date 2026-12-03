@@ -1,11 +1,23 @@
 {
   "with_plugins": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "ai-codex": {
         "plugins": "atlassian@claude-plugins-official",
         "marketplaces": "anthropics/claude-plugins-official"
       }
+    }
+  },
+  "contract_sync": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "ai": {},
+      "atlassian": {},
+      "github": {},
+      "ai-codex": {}
+    },
+    "remoteEnv": {
+      "MCP_GITHUB_TOKEN": "canary-leg8-7f3a"
     }
   }
 }

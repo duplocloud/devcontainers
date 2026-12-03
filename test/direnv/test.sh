@@ -1,14 +1,10 @@
-#!/bin/bash
-
-# This test file will be executed against an auto-generated devcontainer.json that
-# includes the 'direnv' Feature with no options.
-#
-# For more information, see: https://github.com/devcontainers/cli/blob/main/docs/features/test.md
-
+#!/usr/bin/env bash
 set -e
-
-# Import test library bundled with the devcontainer CLI
+# shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
 USER_HOME="${_REMOTE_USER_HOME:-$HOME}"
 
@@ -24,10 +20,26 @@ check "direnv hook configured for bash" bash -c '
 '
 
 # zsh is not in every base image; only assert when it is installed.
-check "direnv hook configured for zsh when zsh is installed" bash -c '
-  HOME_DIR="${_REMOTE_USER_HOME:-$HOME}"
-  command -v zsh >/dev/null 2>&1 || exit 0
-  grep -q "direnv hook zsh" "$HOME_DIR/.zshrc"
-'
+if command -v zsh >/dev/null 2>&1; then
+  check "direnv hook configured for zsh when zsh is installed" bash -c '
+    HOME_DIR="${_REMOTE_USER_HOME:-$HOME}"
+    grep -q "direnv hook zsh" "$HOME_DIR/.zshrc"
+  '
+fi
 
-reportResults
+# Idempotency: a second run must not duplicate the hook.
+check "direnv on-create re-run exits 0" bash /usr/local/share/direnv-on-create.sh
+check "bash hook appears exactly once after re-run" bash -c '
+  n="$(grep -c "direnv hook bash" "${_REMOTE_USER_HOME:-$HOME}/.bashrc")"
+  echo "count: ${n}"
+  [ "${n}" = 1 ]
+'
+if command -v zsh >/dev/null 2>&1; then
+  check "zsh hook appears exactly once after re-run" bash -c '
+    n="$(grep -c "direnv hook zsh" "${_REMOTE_USER_HOME:-$HOME}/.zshrc")"
+    echo "count: ${n}"
+    [ "${n}" = 1 ]
+  '
+fi
+
+_DONE=1; reportResults

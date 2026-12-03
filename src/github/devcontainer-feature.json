@@ -1,6 +1,6 @@
 {
   "id": "github",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "name": "GitHub CLI",
   "description": "Installs GitHub CLI (gh) with optional GitHub Copilot CLI",
   "documentationURL": "https://github.com/duplocloud/devcontainers/tree/main/src/github",

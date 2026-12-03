@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Prints {"install":[...],"scenarios":[...],"global":bool,"unit":bool} for the features changed vs a base.
+# Usage: changed-features [--all] [--base <rev>] [--root <dir>]
+set -e
+PREFIX="ghcr.io/duplocloud/devcontainers/"
+BASE="origin/main"
+ROOT=""
+ALL=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --all) ALL=true ;;
+    --base) BASE="$2"; shift ;;
+    --root) ROOT="$2"; shift ;;
+    *) echo "changed-features: unknown argument $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+[ -n "$ROOT" ] || ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+FEATURES=()
+for file in src/*/devcontainer-feature.json; do
+  [ -e "$file" ] || continue
+  file="${file#src/}"
+  FEATURES+=("${file%/devcontainer-feature.json}")
+done
+
+CHANGED=()
+UNIT=false
+PATHS=""
+if [ "$ALL" != true ]; then
+  MB="$(git merge-base "$BASE" HEAD)" || { echo "changed-features: cannot find merge base with '$BASE'" >&2; exit 2; }
+  DIFF="$(git -c core.quotepath=off diff --name-only "$MB")" || { echo "changed-features: git diff failed" >&2; exit 2; }
+  UNTRACKED="$(git -c core.quotepath=off ls-files --others --exclude-standard)" || { echo "changed-features: git ls-files failed" >&2; exit 2; }
+  PATHS="${DIFF}"$'\n'"${UNTRACKED}"
+  while IFS= read -r path; do
+    case "$path" in
+      .github/workflows/*|scripts/*|test/_fakes/*|test/_global/*|package.json|package-lock.json) ALL=true ;;
+      src/ai/*) UNIT=true ;;
+    esac
+  done <<<"$PATHS"
+fi
+if [ "$ALL" = true ]; then
+  CHANGED=("${FEATURES[@]}")
+  UNIT=true
+else
+  function is_changed() { # $1=id
+    local id="$1" path
+    while IFS= read -r path; do
+      case "$path" in
+        "test/$id/"*) return 0 ;;
+        "src/$id/README.md"|"src/$id/NOTES.md") ;;
+        "src/$id/"*) return 0 ;;
+      esac
+    done <<<"$PATHS"
+    return 1
+  }
+  for id in "${FEATURES[@]}"; do
+    ! is_changed "$id" || CHANGED+=("$id")
+  done
+
+  # fixpoint over dependsOn / installsAfter
+  function deps_of() { # $1=id; prints dependency ids
+    jq -r --arg p "$PREFIX" '
+      ((.dependsOn // {} | keys) + (.installsAfter // []))[]
+      | select(startswith($p)) | ltrimstr($p) | split(":")[0]' "src/$1/devcontainer-feature.json"
+  }
+  function scenario_features_of() { # $1=id; prints bare feature ids used by test/<id>/scenarios.json
+    [ -e "test/$1/scenarios.json" ] || return 0
+    jq -r '.[] | (.features // {}) | keys[] | select(contains("/") | not)' "test/$1/scenarios.json"
+  }
+  while :; do
+    added=false
+    for id in "${FEATURES[@]}"; do
+      [[ " ${CHANGED[*]} " != *" $id "* ]] || continue
+      for dep in $(deps_of "$id"); do
+        if [[ " ${CHANGED[*]} " == *" $dep "* ]]; then
+          CHANGED+=("$id"); added=true; break
+        fi
+      done
+    done
+    [ "$added" = true ] || break
+  done
+  # one extra pass, not transitive: features whose own scenarios install a changed feature
+  # (e.g. ai-claude's scenarios install github) are selected so those scenarios re-run
+  CORE=("${CHANGED[@]}")
+  for id in "${FEATURES[@]}"; do
+    [[ " ${CHANGED[*]} " != *" $id "* ]] || continue
+    for dep in $(scenario_features_of "$id"); do
+      if [[ " ${CORE[*]} " == *" $dep "* ]]; then
+        CHANGED+=("$id"); break
+      fi
+    done
+  done
+fi
+
+INSTALL=()
+SCENARIOS=()
+for id in "${CHANGED[@]}"; do
+  INSTALL+=("$id")
+  [ ! -e "test/$id/scenarios.json" ] || SCENARIOS+=("$id")
+done
+GLOBAL=false
+[ "${#CHANGED[@]}" -eq 0 ] || GLOBAL=true
+
+function to_json() { printf '%s\n' "$@" | jq -R . | jq -sc 'map(select(. != "")) | sort'; }
+jq -nc \
+  --argjson install "$(to_json "${INSTALL[@]}")" \
+  --argjson scenarios "$(to_json "${SCENARIOS[@]}")" \
+  --argjson global "$GLOBAL" --argjson unit "$UNIT" \
+  '{install: $install, scenarios: $scenarios, global: $global, unit: $unit}'

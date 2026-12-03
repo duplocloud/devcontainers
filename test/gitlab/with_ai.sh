@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -e
-
 # shellcheck disable=SC1091
 source dev-container-features-test-lib
+set -o pipefail
+exec </dev/null
+trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
 DECL=/usr/local/share/duplocloud/ai.d/gitlab.json
 
@@ -17,4 +19,6 @@ check "declaration content" node -e "
   if (d.mcp.gitlab.url !== 'https://gitlab.com/api/v4/mcp') process.exit(1);
 "
 
-reportResults
+check "duplo-ai loads the gitlab declaration" bash -c 'set -o pipefail; duplo-ai list | grep -x "  gitlab" >/dev/null'
+
+_DONE=1; reportResults

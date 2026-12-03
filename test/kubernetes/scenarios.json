@@ -1,6 +1,6 @@
 {
   "jit_disabled": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "kubernetes": {
         "jit": false
@@ -8,20 +8,28 @@
     }
   },
   "with_admin": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "kubernetes": {
-        "jit": true,
-        "jitAdmin": true
+        "jitAdmin": true,
+        "plan": "p1",
+        "tenant": "t1"
       }
     }
   },
   "with_tenant": {
-    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "kubernetes": {
-        "jit": true,
         "tenant": "test-tenant"
+      }
+    }
+  },
+  "interactive_no_tty": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "kubernetes": {
+        "jitInteractive": true
       }
     }
   }

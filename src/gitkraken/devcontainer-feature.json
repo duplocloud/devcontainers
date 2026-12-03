@@ -1,7 +1,7 @@
 {
   "name": "GitKraken",
   "id": "gitkraken",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Installs GitKraken CLI (gk) and GitLens VS Code extension for enhanced git operations",
   "documentationURL": "https://github.com/duplocloud/devcontainers/tree/main/src/gitkraken",
   "options": {

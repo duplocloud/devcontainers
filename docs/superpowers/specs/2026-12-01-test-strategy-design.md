@@ -163,6 +163,9 @@ The test flags are the same as before: `--filter`, `--skip-*`, `--global-scenari
 
 ## Proposed strategy
 
+> **Precedence:** where anything below conflicts with "Owner decisions" (near the end), the owner decisions win. In particular, there is no credentialed L6 tier: `test-live.yml`, `test/_live/` and `scripts/test --live` are out of scope.
+
+
 ### Test layers
 
 Each layer has one job. A test belongs in the lowest layer that can catch the bug.
@@ -214,7 +217,7 @@ Each layer has one job. A test belongs in the lowest layer that can catch the bu
    source dev-container-features-test-lib
    set -o pipefail
    exec </dev/null
-   trap '[ "${_DONE:-}" = 1 ] || { echo "test ended before reportResults" >&2; exit 1; }' EXIT
+   trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
    ```
    It ends with `_DONE=1; reportResults`. This kills the "silent early exit = Passed" class and the stdin-eating class. **Lint:** the header and the tail are present.
 2. **No swallowed status:** no `|| true`, `|| exit 0`, `; true` or `|| test $? -eq 124` inside a `check`. Every `bash -c` snippet with a pipe has `set -o pipefail`. **Lint:** grep.
@@ -366,17 +369,28 @@ scripts/test --lint | --unit       # L0 / L1 only, no Docker
 
 Steps 1–3 don't depend on the in-flight legs and are cheap. They should land **before** Legs 4–7 add more tests (Open question 3).
 
-## Open questions (owner only)
+## Owner decisions (Kelly, 2026-12-02)
 
-1. **Live credentials:** can we have (a) a DuploCloud portal and tenant for CI with a long-lived, tenant-scoped service token (test24's interactive token expires nightly), and (b) a 1Password service account limited to a new `devcontainers-ci` vault? *Changes:* without them, L6 shrinks to `gh` auth and `latest` checks, and JIT/SSH correctness rests on fakes alone.
-2. **Who builds on which images and architectures?** Do customers use `nodejs/devcontainer:nightly`, or was it added for the `ai` Node detection? Are most users on Apple Silicon (arm64)? *Changes:* the matrix and about 56% of CI cost; whether arm64 is PR-blocking or nightly.
-3. **Pull Leg 8 steps 1–3 ahead of Legs 4–7?** *Changes:* ordering in the revival plan. If not, four new features ship with the current test patterns and get rewritten in step 5.
-4. **Missing credentials during on-create: fail or warn?** Today aws-cli JIT fails container creation and kubernetes warns. The parent spec says sync "never fails container creation". *Changes:* what L3/L4 assert, and possibly an aws-cli behavior fix (patch bump).
-5. **Ruleset and release gate:** OK to require `ci` instead of `test-global`, and to make Release refuse to publish a SHA whose CI isn't green? *Changes:* whether red can block a release; requires your admin action.
-6. **Failure alerts:** a GitHub issue only, or also Slack (duploctl already has `SLACK_BOT_TOKEN`)? *Changes:* whether nightly and live red reaches anyone, given this repo can sit untouched for months.
-7. **Real agent installers on PRs:** OK for L5 to run vendor installers (claude, codex, agy) and clone public marketplaces on PRs touching AI features, accepting some network flake? (No API keys either way.) *Changes:* whether adapter-flag breakage is caught pre-merge or only nightly.
+1. **Live credentials: none.** There is no `test-live.yml` and no `live` environment. Every credentialed path (duploctl JIT, 1Password SSH keys, AWS, agent sign-in) is tested with fake CLIs that record their arguments (L3/L4). Real authentication is a manual checklist in CONTRIBUTING.md. L6 is reduced to unauthenticated checks that need no secrets (`latest` resolution, public installers), run on `main` and nightly.
+2. **Images: 2 pinned images on PRs.** PRs use `mcr.microsoft.com/devcontainers/base:ubuntu-24.04` and `debian:13`, pinned. `main` and nightly use the wider set (`mcr.microsoft.com/devcontainers/python:3`, `ubuntu:latest`, `debian:latest`, plus arm64). `nodejs/devcontainer:nightly` is dropped.
+3. **Ordering:** moot. Legs 4–7 shipped on 2026-12-02. Leg 8 also migrates the tests those legs added.
+4. **Missing credentials at on-create: warn and continue.** No feature fails container creation for missing credentials. Each prints how to sign in later and exits 0. This means an aws-cli fix (JIT currently fails creation; patch bump) and tests that assert the warning plus exit 0.
+5. **Ruleset and release gate:** approved under Kelly's earlier "make the necessary changes to the ruleset and checks". `ci` replaces `test-global` and `unit` as the single required check, and Release refuses to publish a commit whose `test.yml` run on `main` isn't green.
+6. **Alerts:** GitHub issue only (my call; Slack can be added later).
+7. **Real agent installers on PRs: yes.** L5 runs the vendor installers (claude, codex, agy) and clones public marketplaces on PRs that touch AI features. Network flakes are mitigated by retrying the install step, not the whole test. Sync logic stays covered by fakes.
+
+Also in scope: the deferred minor findings from the revival execution ledger (`.superpowers/sdd/2026-12-01-devcontainers-revival/progress.md`, lines tagged `minor (deferred)`). The plan triages them into tasks or explicit won't-fix.
 
 ## Decisions
+
+**Builder-check rulings (2026-12-02, my calls — Kelly can override):**
+
+- **What gates Release:** only the deterministic tier, meaning the `test.yml` `push` run on `main` against the pinned PR image set (all features) plus `ci`. The wide tier (floating tags, arm64, L6 latest-resolution checks) lives in a separate `nightly.yml` (schedule plus `push` to `main`). It never gates Release; on failure it opens or updates a `ci-nightly` issue. `test.yml` has no schedule trigger, so "the latest `test.yml` run for `github.sha`" is unambiguous.
+- **L5 flakes:** shipped installers retry vendor installers themselves, up to 3 attempts with backoff: the Claude native installer and the agy installer in `ai-claude` and `ai-gemini` `install.sh`, and npm `--fetch-retries` for Codex and Gemini CLI. This benefits users as well as CI. L5 stays part of the required `ci` on PRs that touch AI features. No whole-test retries. Patch bumps: ai-claude, ai-codex, ai-gemini.
+- **Author's calls that change shipped code:**
+  - `RESOLVED_VERSION` / `RESOLVED_FROM` metadata: approved (patch bumps for features that resolve versions).
+  - `src/<id>/ai.json` declaration templates: deferred (won't do in Leg 8); the `with_ai` scenarios already validate declarations against the loader.
+  - Leg 8 ends with a PR; Release runs when Kelly says.
 
 **My calls (check these):**
 
@@ -387,8 +401,7 @@ Steps 1–3 don't depend on the in-flight legs and are cheap. They should land *
 - No `continue-on-error`, and no whole-test retries.
 - PR images: `debian:13` and `base:ubuntu-24.04`, pinned. Floating tags and arm64 run nightly and on `main`.
 - Installing features record `RESOLVED_VERSION` and `RESOLVED_FROM`. Silent fallback to the pinned version fails tests.
-- Declarations ship as `src/<id>/ai.json` templates, so they can be schema-checked statically.
-- `test-live.yml` has no PR triggers. The `live` environment allows `main` only, with no reviewers. Secrets enter only via `remoteEnv` `${localEnv:…}`.
+- ~~Declarations ship as `src/<id>/ai.json` templates~~ — deferred (see builder-check rulings).
 - The canary-string test for "sync never writes a resolved secret".
 - Pin the devcontainer CLI via a root `package.json` with dependabot `npm`.
 
@@ -396,7 +409,6 @@ Steps 1–3 don't depend on the in-flight legs and are cheap. They should land *
 
 - Exact read commands for each agent CLI in contract tests, and agy's config path.
 - Whether local `ai` or ghcr `ai:2` wins `PATH` when both are installed, and the test-only `dependsOn` rewrite if needed.
-- Whether `remoteEnv` values are stored resolved in the image label (affects `--keep` guidance for live runs).
 - The recorder's response-file naming scheme and JSON escaping.
 - `shellcheck` version and pinning, and `jq` availability on runner and base images (install in tests where missing).
 - Whether `queue: max` is accepted in a workflow-level `concurrency` block with an expression-valued `cancel-in-progress` (split into two groups if not).

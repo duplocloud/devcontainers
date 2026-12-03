@@ -22,5 +22,14 @@
         "enabled": false
       }
     }
+  },
+  "ssh_service_account": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "onepassword-cli": {
+        "autoSsh": true,
+        "vault": "ci-vault"
+      }
+    }
   }
 }

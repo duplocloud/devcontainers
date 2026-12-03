@@ -14,8 +14,8 @@ fi
 
 # Check if feature is enabled
 if [ "${OP_ENABLED:-true}" = "false" ]; then
-    echo "1Password CLI feature is disabled, skipping configuration."
-    exit 0
+  echo "1Password CLI feature is disabled, skipping configuration."
+  exit 0
 fi
 
 # Target every installed shell's interactive rc file, not just the login shell's. Images often
@@ -468,9 +468,9 @@ persist_line "op-session\.env" "$session_env_line"
 
 if [ "$OP_AUTHENTICATED" = "true" ]; then
   echo "1Password authenticated via: $OP_AUTH_METHOD"
-  configure_vault
+  configure_vault || true
   ensure_known_hosts
-  configure_auto_ssh
+  configure_auto_ssh || echo "Warning: SSH key setup incomplete; re-run bash /usr/local/share/onepassword-on-create.sh after fixing the 1Password settings."
 else
   echo "Warning: No 1Password authentication available"
   echo "Only the CLI has been installed. To use 1Password features, configure one of:"

@@ -1,0 +1,7 @@
+
+Host git.example.com
+    HostName git.example.com
+    Port 2222
+    User git
+    IdentityFile ~/.ssh/deploy-key
+    IdentitiesOnly yes

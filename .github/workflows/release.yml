@@ -3,7 +3,23 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Refuses to publish a commit whose test.yml push run on main is not green.
+  gate:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require a green test.yml run for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/release-gate "$GITHUB_SHA"
+
   deploy:
+    needs: gate
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
@@ -28,7 +44,7 @@ jobs:
       # Commits through the GitHub API with the job's own token: commits a bot
       # makes via the API with no custom author/committer are signed by GitHub,
       # which the main ruleset requires. Runs started by GITHUB_TOKEN events are
-      # suppressed, so CI is dispatched explicitly to get test-global reported.
+      # suppressed, so CI is dispatched explicitly to get `ci` reported.
       - name: Create PR for Documentation
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:

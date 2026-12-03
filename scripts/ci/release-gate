@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Usage: release-gate <sha>
+# Succeeds only when the test.yml push run for <sha> completed successfully.
+# Needs gh and GH_TOKEN (actions: read) in the environment.
+set -euo pipefail
+
+SHA="${1:-}"
+if [ -z "$SHA" ]; then
+  echo "usage: release-gate <sha>" >&2
+  exit 2
+fi
+
+# Capture first so a failing gh aborts (set -e) instead of reading as "no run".
+RUNS="$(gh run list --workflow test.yml --commit "$SHA" --event push \
+  --json databaseId,status,conclusion --limit 1)"
+if [ "$(jq 'length' <<<"$RUNS")" -eq 0 ]; then
+  echo "release-gate: no test.yml push run for ${SHA}"
+  exit 1
+fi
+
+ID="$(jq -r '.[0].databaseId' <<<"$RUNS")"
+STATUS="$(jq -r '.[0].status' <<<"$RUNS")"
+CONCLUSION="$(jq -r '.[0].conclusion' <<<"$RUNS")"
+if [ "$STATUS" != completed ]; then
+  echo "release-gate: test.yml run ${ID} is ${STATUS}"
+  exit 1
+fi
+if [ "$CONCLUSION" != success ]; then
+  echo "release-gate: test.yml run ${ID} concluded ${CONCLUSION}"
+  exit 1
+fi
+echo "release-gate: test.yml run ${ID} passed for ${SHA}"

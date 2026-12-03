@@ -1,7 +1,7 @@
 {
   "plugins": [
-    "atlassian",
-    "gitkraken"
+    "atlassian@claude-plugins-official",
+    "gitkraken@claude-plugins-official"
   ],
   "mcp": [
     "duploctl",

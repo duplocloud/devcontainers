@@ -39,7 +39,7 @@ function project() # $1=agent
 {
   case "$1" in
     claude)
-      jq -S '{plugins: ([.plugins[].id | split("@")[0]] | sort), mcp: (.mcp | keys | sort)}' "$s/claude/state.json" ;;
+      jq -S '{plugins: ([.plugins[].id] | sort), mcp: (.mcp | keys | sort)}' "$s/claude/state.json" ;;
     codex)
       local mcp
       mcp="$(sed -n 's/^\[mcp_servers\.\([^].]*\)\]$/\1/p' "$s/home/.codex/config.toml" | sort -u | jq -R . | jq -s .)" || mcp='[]'
@@ -83,12 +83,17 @@ done
 
 # The canary is the value of MCP_GITHUB_TOKEN here. It must never be written anywhere,
 # while the placeholder duplo-ai passes through to Claude must be.
-LEAKS="$(grep -rlsF "$CANARY" "$s" || echo none)"
-echo "files containing the canary: $LEAKS"
-check "the canary is on no file under the sandbox" test "$LEAKS" = none
-PLACEHOLDER_FILES="$(grep -rlsF '${MCP_GITHUB_TOKEN}' "$s/claude" || echo none)"
-echo "claude files with the placeholder: $PLACEHOLDER_FILES"
-check "claude state holds the literal \${MCP_GITHUB_TOKEN} placeholder" test "$PLACEHOLDER_FILES" != none
+function scan_canary() # $1=label; grep rc 1 means no match, anything else is a finding or an error
+{
+  local rc=0
+  LEAKS="$(grep -rlsF "$CANARY" "$s")" || rc=$?
+  echo "$1: canary scan rc=$rc files: ${LEAKS:-none}"
+  check "$1: the canary is on no file under the sandbox" test "$rc" -eq 1
+}
+scan_canary "after first sync"
+echo "claude github server:"; jq -S .mcp.github "$s/claude/state.json" || echo "(no github server)"
+check "claude github Authorization is the literal \${MCP_GITHUB_TOKEN} placeholder" \
+  jq -e '.mcp.github.headers.Authorization == "Bearer ${MCP_GITHUB_TOKEN}"' "$s/claude/state.json"
 
 # Removing a declaration removes what duplo-ai installed from it, and only that.
 rm "$s/root/ai.d/gitlab.json"
@@ -99,6 +104,11 @@ for agent in claude codex antigravity; do
 done
 
 # A third sync with nothing changed writes nothing.
+function config_sums()
+{
+  sha256sum "$s/home/.gemini/config/mcp_config.json" "$s/home/.codex/config.toml"
+}
+SUMS_BEFORE="$(config_sums)"
 BEFORE_CLAUDE="$(argv_lines claude)"; BEFORE_CODEX="$(argv_lines codex)"; BEFORE_AGY="$(argv_lines agy)"
 run_sync
 check "idempotent sync exits 0" test "$RC" -eq 0
@@ -115,6 +125,10 @@ for pair in "claude:$BEFORE_CLAUDE" "codex:$BEFORE_CODEX" "agy:$BEFORE_AGY"; do
   WRITES=$((WRITES + count))
 done
 check "the third sync made no install, add or remove call" test "$WRITES" -eq 0
+SUMS_AFTER="$(config_sums)"
+echo "config checksums before:"; echo "$SUMS_BEFORE"; echo "after:"; echo "$SUMS_AFTER"
+check "the third sync left mcp_config.json and config.toml byte-identical" test "$SUMS_BEFORE" = "$SUMS_AFTER"
+scan_canary "after third sync"
 for agent in claude codex antigravity; do
   check_projection "$agent" "$agent.pruned"
 done

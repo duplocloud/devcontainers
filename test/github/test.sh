@@ -8,8 +8,12 @@ trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the
 
 # Feature-specific tests
 check "gh is installed" command -v gh
-check "gh version" gh --version
-check "gh newer than old pin" bash -c "set -o pipefail; v=\$(gh --version | head -1 | awk '{print \$3}'); [ \"\$(printf '%s\n' 2.106.0 \"\$v\" | sort -V | head -1)\" = 2.106.0 ]"
+
+# shellcheck disable=SC1091
+source /usr/local/etc/github-feature.conf
+echo "resolved ${RESOLVED_VERSION} from ${RESOLVED_FROM}"
+check "version resolved from the latest redirect" test "${RESOLVED_FROM}" = redirect
+check "gh is the resolved version" bash -c 'set -o pipefail; v="$(gh --version | head -1)"; echo "gh: ${v} resolved: $1"; [[ "${v}" == *"gh version $1 "* ]]' _ "${RESOLVED_VERSION}"
 
 DECL=/usr/local/share/duplocloud/ai.d/github.json
 # Node is not in the base image; with_ai.sh parses the JSON properly.

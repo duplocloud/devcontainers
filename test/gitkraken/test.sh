@@ -18,8 +18,17 @@ check "ai.d is world readable" bash -c "[ \"\$(stat -c %a /usr/local/share/duplo
 check "declaration has the plugin" grep -q '"plugin": "gitkraken"' "${DECL}"
 check "declaration has the gk mcp command" grep -q '"command": "gk"' "${DECL}"
 
+# shellcheck disable=SC1091
+source /usr/local/etc/gitkraken-feature.conf
+echo "resolved ${RESOLVED_VERSION} from ${RESOLVED_FROM}"
+check "version resolved from the latest redirect" test "${RESOLVED_FROM}" = redirect
 # `gk --version` is passed through to git, so read the installer version from `gk version`
-check "gk newer than old pin" bash -c "set -o pipefail; v=\$(gk version </dev/null 2>&1 | grep -E 'CLI Installer' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1); [ \"\$(printf '%s\n' 3.1.77 \"\$v\" | sort -V | head -1)\" = 3.1.77 ]"
+# gk ends a shell that captures its output with $(...), so the output goes through a pipe into a file.
+GK_OUT="$(mktemp)"
+check "gk version runs" bash -c 'set -o pipefail; gk version </dev/null 2>&1 | tee "$1" >/dev/null' _ "${GK_OUT}"
+GK_INSTALLER="$(grep -E "CLI Installer" "${GK_OUT}" | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1)"
+echo "gk: ${GK_INSTALLER} resolved: ${RESOLVED_VERSION}"
+check "gk is the resolved version" test "${GK_INSTALLER}" = "${RESOLVED_VERSION}"
 
 # Verify git feature dependency is satisfied
 check "git is installed" bash -lc "command -v git"

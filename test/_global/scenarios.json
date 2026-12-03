@@ -8,5 +8,14 @@
         "jit": false
       }
     }
+  },
+  "live_latest_versions": {
+    "image": "debian:13",
+    "features": {
+      "github": {},
+      "gitkraken": {},
+      "gitlab": {},
+      "duploctl": {}
+    }
   }
 }

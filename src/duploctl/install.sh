@@ -17,8 +17,28 @@ function resolve_latest_tag() # $1=owner/repo
   local tag
   url="$(curl -fsSLI --retry 3 --max-time 30 -o /dev/null -w '%{url_effective}' "https://github.com/${repo}/releases/latest")" || return 1
   tag="${url##*/}"
-  [[ "${tag}" =~ ^v?[0-9]+\.[0-9]+ ]] || return 1
+  [[ "${tag}" =~ ^v?[0-9]+(\.[0-9]+){1,3}$ ]] || return 1
   printf '%s\n' "${tag}"
+}
+
+# Reject anything that is not latest or a release version before any download.
+function validate_version() # $1=version
+{
+  if ! [[ "$1" =~ ^v?[0-9]+(\.[0-9]+){1,3}$ ]]; then
+    echo "ERROR: invalid version '$1': use latest or a release version such as 1.2.3" >&2
+    exit 1
+  fi
+}
+
+# Record what was installed and how it was resolved, for tests and support.
+function write_resolved() # $1=version $2=redirect|fallback|pin|pip
+{
+  mkdir -p /usr/local/etc
+  cat <<CONF > /usr/local/etc/duploctl-feature.conf
+RESOLVED_VERSION="${1#v}"
+RESOLVED_FROM="$2"
+CONF
+  chmod 644 /usr/local/etc/duploctl-feature.conf
 }
 
 # Check if pip is available
@@ -57,6 +77,18 @@ sys.exit(0 if Version(version("duplocloud-client")) == Version(sys.argv[1]) else
 PY
 }
 
+# Record the pip install: the pin, or the installed client version for latest.
+function record_pip_install() # $1=pin (empty for latest)
+{
+  if [ -n "$1" ]; then
+    write_resolved "$1" pin
+    return
+  fi
+  local installed
+  installed="$(python3 -c 'from importlib.metadata import version; print(version("duplocloud-client"))')"
+  write_resolved "${installed}" pip
+}
+
 # Install duplocloud-client (pinned unless VERSION is latest). With ai on,
 # install duplocloud-mcp in the same resolver call so it can never move the
 # client off the pinned version; when the two cannot be installed together
@@ -74,6 +106,7 @@ function install_with_pip()
   if [ "${AI:-true}" != "true" ]; then
     echo "Installing ${pkg} globally via pip"
     "${pip_install[@]}" "${pkg}"
+    record_pip_install "${pin}"
     return
   fi
 
@@ -81,6 +114,7 @@ function install_with_pip()
   if ! "${pip_install[@]}" "${pkg}" duplocloud-mcp; then
     echo "WARNING: duplocloud-mcp cannot be installed alongside ${pkg} (it may need a newer duplocloud-client or Python). Installing ${pkg} alone; the duploctl MCP server is unavailable and no AI declaration is written." >&2
     "${pip_install[@]}" "${pkg}"
+    record_pip_install "${pin}"
     return
   fi
 
@@ -88,12 +122,15 @@ function install_with_pip()
     echo "WARNING: installing duplocloud-mcp changed duplocloud-client from the pinned ${pin}. Removing duplocloud-mcp and reinstalling ${pkg}; the duploctl MCP server is unavailable and no AI declaration is written." >&2
     python3 -m pip uninstall --break-system-packages -y duplocloud-mcp
     "${pip_install[@]}" "${pkg}"
+    record_pip_install "${pin}"
     return
   fi
   MCP_READY=true
+  record_pip_install "${pin}"
 }
 
 install_binary() {
+  local from=pin
   apt-get update
   apt-get install -y --no-install-recommends ca-certificates curl tar gzip
   apt-get clean
@@ -103,9 +140,11 @@ install_binary() {
     local tag
     if tag="$(resolve_latest_tag duplocloud/duploctl)"; then
       VERSION="${tag}"
+      from=redirect
     else
       echo "Could not resolve the latest release. Falling back to ${BINARY_FALLBACK_VERSION} for binary install."
       VERSION="${BINARY_FALLBACK_VERSION}"
+      from=fallback
     fi
   fi
   
@@ -116,6 +155,7 @@ install_binary() {
   mkdir -p "$BIN_DIR"
   curl -fsSL "$url" | tar -xz -C "$BIN_DIR" --strip-components=0
   chmod +x "$BIN_DIR/duploctl"
+  write_resolved "${ver}" "${from}"
 }
 
 # Write the agent-neutral AI declaration read by `duplo-ai sync`.
@@ -134,6 +174,10 @@ function write_declaration()
 JSON
   chmod 644 "${dir}/duploctl.json"
 }
+
+if [ "${VERSION}" != "latest" ]; then
+  validate_version "${VERSION}"
+fi
 
 echo "Installing duploctl..."
 if has_pip; then

@@ -8,6 +8,24 @@ USER_HOME="${_REMOTE_USER_HOME:-/root}"
 USER_NAME="${_REMOTE_USER:-root}"
 FEATURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Reject anything that is not latest or a release version before any download.
+function validate_version() # $1=version
+{
+  if ! [[ "$1" =~ ^v?[0-9]+(\.[0-9]+){1,3}$ ]]; then
+    echo "ERROR: invalid version '$1': use latest or a release version such as 1.2.3" >&2
+    exit 1
+  fi
+}
+
+# GitHub CLI version: "latest" or a specific version, with or without a leading v
+GH_VERSION="${VERSION:-latest}"
+if [ "${GH_VERSION}" != "latest" ]; then
+  validate_version "${GH_VERSION}"
+  GH_FROM=pin
+else
+  GH_FROM=redirect
+fi
+
 # Ensure curl and unzip are available
 if ! command -v curl &> /dev/null; then
   apt-get update && apt-get install -y curl
@@ -27,12 +45,10 @@ function resolve_latest_tag() # $1=owner/repo
   local tag
   url="$(curl -fsSLI --retry 3 --max-time 30 -o /dev/null -w '%{url_effective}' "https://github.com/${repo}/releases/latest")" || return 1
   tag="${url##*/}"
-  [[ "${tag}" =~ ^v?[0-9]+\.[0-9]+ ]] || return 1
+  [[ "${tag}" =~ ^v?[0-9]+(\.[0-9]+){1,3}$ ]] || return 1
   printf '%s\n' "${tag}"
 }
 
-# GitHub CLI version: "latest" or a specific version, with or without a leading v
-GH_VERSION="${VERSION:-latest}"
 if [ "${GH_VERSION}" = "latest" ]; then
   GH_TAG="$(resolve_latest_tag cli/cli)" || GH_TAG=""
   if [ -z "${GH_TAG}" ]; then
@@ -119,6 +135,13 @@ rm -rf "${TMP_DIR}"
 if command -v gh &> /dev/null; then
   echo "✓ GitHub CLI installed successfully!"
   gh --version
+  # Record what was installed and how it was resolved, for tests and support.
+  mkdir -p /usr/local/etc
+  cat <<CONF > /usr/local/etc/github-feature.conf
+RESOLVED_VERSION="${GH_VERSION}"
+RESOLVED_FROM="${GH_FROM}"
+CONF
+  chmod 644 /usr/local/etc/github-feature.conf
 else
   echo "ERROR: GitHub CLI installation failed"
   exit 1

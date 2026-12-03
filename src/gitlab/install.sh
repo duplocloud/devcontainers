@@ -12,6 +12,15 @@ FEATURE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${FEATURE_DIR}/host.sh"
 LATEST_URL="https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/releases/permalink/latest"
 
+# Reject anything that is not latest or a release version before any download.
+function validate_version() # $1=version
+{
+  if ! [[ "$1" =~ ^v?[0-9]+(\.[0-9]+){1,3}$ ]]; then
+    echo "ERROR: invalid version '$1': use latest or a release version such as 1.2.3" >&2
+    exit 1
+  fi
+}
+
 # Install any missing packages.
 function ensure_packages() # $@=packages
 {
@@ -31,7 +40,7 @@ function latest_tag()
 {
   local tag
   tag="$(curl -fsSL --retry 3 --max-time 30 "${LATEST_URL}" | sed -n 's/.*"tag_name":"\([^"]*\)".*/\1/p')"
-  if ! [[ "${tag}" =~ ^v?[0-9]+\.[0-9]+ ]]; then
+  if ! [[ "${tag}" =~ ^v?[0-9]+(\.[0-9]+){1,3}$ ]]; then
     echo "ERROR: could not resolve the latest glab release from ${LATEST_URL} (got '${tag}')" >&2
     exit 1
   fi
@@ -47,8 +56,11 @@ function install_glab() # $1=version
   local file="glab_${version}_linux_${arch}.deb"
   local workdir
   workdir="$(mktemp -d)"
+  chmod 755 "${workdir}"
   curl -fsSL --retry 3 --max-time 120 -o "${workdir}/${file}" \
     "https://gitlab.com/gitlab-org/cli/-/releases/v${version}/downloads/${file}"
+  # The .deb depends on git; an earlier feature may have emptied the apt lists.
+  apt-get update
   apt-get install -y --no-install-recommends "${workdir}/${file}"
   rm -rf "${workdir}"
 }
@@ -78,9 +90,15 @@ JSON
 
 GITLAB_HOST="$(normalize_host "${GITLAB_HOST}")"
 
+GLAB_FROM=pin
+if [ "${GLAB_VERSION}" != "latest" ]; then
+  validate_version "${GLAB_VERSION}"
+fi
+
 ensure_packages ca-certificates curl
 if [ "${GLAB_VERSION}" = "latest" ]; then
   GLAB_VERSION="$(latest_tag)"
+  GLAB_FROM=redirect
 fi
 install_glab "${GLAB_VERSION}"
 rm -rf /var/lib/apt/lists/*
@@ -97,6 +115,8 @@ chmod 755 /usr/local/share/gitlab-on-create.sh
 mkdir -p /usr/local/etc
 cat <<CONF > /usr/local/etc/gitlab-feature.conf
 GITLAB_HOST="${GITLAB_HOST}"
+RESOLVED_VERSION="${GLAB_VERSION#v}"
+RESOLVED_FROM="${GLAB_FROM}"
 CONF
 chmod 644 /usr/local/etc/gitlab-feature.conf
 

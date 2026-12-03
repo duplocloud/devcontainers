@@ -6,6 +6,14 @@
       "gitlab": {}
     }
   },
+  "with_version": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "gitlab": {
+        "version": "1.134.0"
+      }
+    }
+  },
   "self_hosted": {
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {

@@ -26,7 +26,13 @@ fi
 echo "Detected install path: ${MODE}"
 check "duploctl install path is pip or binary" test "${MODE}" != unknown
 
+# shellcheck disable=SC1091
+source /usr/local/etc/duploctl-feature.conf
+echo "resolved ${RESOLVED_VERSION} from ${RESOLVED_FROM}"
+
 if [ "${MODE}" = pip ]; then
+  check "version resolved from pip" test "${RESOLVED_FROM}" = pip
+  check "client is the resolved version" bash -c 'v="$(python3 -c "from importlib.metadata import version; print(version(\"duplocloud-client\"))")"; echo "installed: ${v} resolved: $1"; [ "${v}" = "$1" ]' _ "${RESOLVED_VERSION}"
   check "duplocloud.mcp imports" bash -c "python3 -c 'import duplocloud.mcp' </dev/null"
   # Node is not in the base image; with_ai.sh parses the JSON properly.
   check "declaration exists" test -f "${DECL}"
@@ -34,6 +40,7 @@ if [ "${MODE}" = pip ]; then
   check "ai.d is world readable" bash -c "[ \"\$(stat -c %a /usr/local/share/duplocloud/ai.d)\" = 755 ]"
   check "declaration names the mcp command" grep -q '"args": \["mcp"\]' "${DECL}"
 elif [ "${MODE}" = binary ]; then
+  check "version resolved from the latest redirect" test "${RESOLVED_FROM}" = redirect
   check "no declaration without pip" test ! -e "${DECL}"
 fi
 

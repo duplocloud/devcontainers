@@ -13,6 +13,6 @@ source /usr/local/etc/gitlab-feature.conf
 echo "resolved ${RESOLVED_VERSION} from ${RESOLVED_FROM}"
 check "version is a pin" test "${RESOLVED_FROM}" = pin
 check "resolved version is the pin" test "${RESOLVED_VERSION}" = "${PINNED}"
-check "glab is the pinned version" bash -c 'set -o pipefail; v="$(glab --version </dev/null | head -1)"; echo "glab: ${v}"; [[ "${v}" == *"$1"* ]]' _ "${PINNED}"
+check "glab is the pinned version" bash -c 'set -o pipefail; v="$(glab --version </dev/null | head -1)"; echo "glab: ${v}"; [[ "${v}" == "glab $1 "* ]]' _ "${PINNED}"
 
 _DONE=1; reportResults

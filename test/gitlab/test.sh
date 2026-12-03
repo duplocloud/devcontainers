@@ -13,7 +13,7 @@ check "glab installed" command -v glab
 source /usr/local/etc/gitlab-feature.conf
 echo "resolved ${RESOLVED_VERSION} from ${RESOLVED_FROM}"
 check "version resolved from the latest permalink" test "${RESOLVED_FROM}" = redirect
-check "glab is the resolved version" bash -c 'set -o pipefail; v="$(glab --version </dev/null | head -1)"; echo "glab: ${v} resolved: $1"; [[ "${v}" == *"$1"* ]]' _ "${RESOLVED_VERSION}"
+check "glab is the resolved version" bash -c 'set -o pipefail; v="$(glab --version </dev/null | head -1)"; echo "glab: ${v} resolved: $1"; [[ "${v}" == "glab $1 "* ]]' _ "${RESOLVED_VERSION}"
 check "declaration exists" test -f "${DECL}"
 check "declaration is world readable" bash -c "[ \"\$(stat -c %a ${DECL})\" = 644 ]"
 check "ai.d is world readable" bash -c "[ \"\$(stat -c %a /usr/local/share/duplocloud/ai.d)\" = 755 ]"

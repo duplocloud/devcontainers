@@ -12,7 +12,9 @@ for cmd in curl apt-get dpkg python3; do
 done
 export FAKE_LOG="$TMP/log"
 export FAKE_RESPONSES="$TMP/responses"
-mkdir -p "$FAKE_RESPONSES"
+mkdir -p "$FAKE_RESPONSES/dpkg"
+# dpkg -s reports every package missing, so ensure_packages would call apt-get.
+echo 1 > "$FAKE_RESPONSES/dpkg/-s.rc"
 
 for id in github gitkraken gitlab duploctl; do
   : > "$FAKE_LOG"
@@ -23,7 +25,10 @@ for id in github gitkraken gitlab duploctl; do
     *"ERROR: invalid version '1.2.x'"*) ;;
     *) echo "FAIL: $id stderr: ${err}"; FAILURES=$((FAILURES + 1)) ;;
   esac
-  calls="$(jq -r '.cli' "$FAKE_LOG" | grep -E '^(curl|apt-get|python3)$' | sort -u | tr '\n' ' ')" || calls=""
+  if ! jq -r '.cli' "$FAKE_LOG" > "$TMP/clis"; then
+    echo "FAIL: $id fake log is not readable"; FAILURES=$((FAILURES + 1))
+  fi
+  calls="$(grep -E '^(curl|apt-get|python3)$' "$TMP/clis" | sort -u | tr '\n' ' ')" || calls=""
   assert_eq "$id calls before validation" "" "$calls"
 done
 

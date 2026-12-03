@@ -22,6 +22,7 @@ function check_latest() # $1=feature $2=live version
   local live="$2"
   # shellcheck disable=SC1090
   source "/usr/local/etc/${feature}-feature.conf"
+  [ -n "${live}" ] || echo "could not read the live tag for ${feature}" >&2
   echo "${feature}: live=${live} resolved=${RESOLVED_VERSION}"
   check "${feature} resolved the live latest version" test "${RESOLVED_VERSION}" = "${live}"
   check "${feature} resolved from the redirect" test "${RESOLVED_FROM}" = redirect

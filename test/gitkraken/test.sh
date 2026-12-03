@@ -26,9 +26,10 @@ check "version resolved from the latest redirect" test "${RESOLVED_FROM}" = redi
 # gk ends a shell that captures its output with $(...), so the output goes through a pipe into a file.
 GK_OUT="$(mktemp)"
 check "gk version runs" bash -c 'set -o pipefail; gk version </dev/null 2>&1 | tee "$1" >/dev/null' _ "${GK_OUT}"
-GK_INSTALLER="$(grep -E "CLI Installer" "${GK_OUT}" | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1)"
+GK_INSTALLER="$(grep -E "CLI Installer" "${GK_OUT}" | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | head -1)" || { cat "${GK_OUT}" >&2; GK_INSTALLER=""; }
 echo "gk: ${GK_INSTALLER} resolved: ${RESOLVED_VERSION}"
 check "gk is the resolved version" test "${GK_INSTALLER}" = "${RESOLVED_VERSION}"
+rm -f "${GK_OUT}"
 
 # Verify git feature dependency is satisfied
 check "git is installed" bash -lc "command -v git"

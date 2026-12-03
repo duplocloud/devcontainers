@@ -163,6 +163,7 @@ echo x >> "$SNAP_DIR/count"
 pwd > "$SNAP_DIR/pwd.$n"
 cp src/ai-claude/devcontainer-feature.json "$SNAP_DIR/feature.$n" 2>/dev/null
 cp test/ai-claude/scenarios.json "$SNAP_DIR/scenarios.$n" 2>/dev/null
+cp test/ai-claude/expected/duplo-ai.fingerprint "$SNAP_DIR/fingerprint.$n" 2>/dev/null
 printf "🔄 Testing 'a'\n✅  Passed 'a'!\nTest Passed!\n✅ Passed:      'x'\n"
 SNAP
 chmod +x "$TMP/bin/snapshot-cli"
@@ -176,6 +177,9 @@ assert_eq "copy: ghcr ai dependsOn removed" "false" "$(jq --arg r "$AI_REF" '.de
 assert_eq "copy: installs after the local ai" "true" "$(jq '.installsAfter | index("./ai") != null' "$SNAP_DIR/feature.0")"
 assert_eq "copy: every ai-claude scenario lists the local ai first" "true" \
   "$(jq 'all(.[]; .features | keys_unsorted | .[0] == "ai")' "$SNAP_DIR/scenarios.0")"
+want_fp="$(cd "$ROOT/src/ai/scripts/duplo-ai" && find bin lib -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)"
+assert_eq "copy: duplo-ai fingerprint matches the working tree" "$want_fp" "$(cat "$SNAP_DIR/fingerprint.0" 2>/dev/null)"
+assert_eq "tree has no fingerprint file" "no" "$([ -e "$ROOT/test/ai-claude/expected/duplo-ai.fingerprint" ] && echo yes || echo no)"
 assert_eq "tree still has the ghcr ai dependsOn" "true" \
   "$(jq --arg r "$AI_REF" '.dependsOn | has($r)' "$ROOT/src/ai-claude/devcontainer-feature.json")"
 assert_eq "tree with_plugins scenario has no local ai" "false" \

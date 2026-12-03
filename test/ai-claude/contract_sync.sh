@@ -16,22 +16,26 @@ echo "MCP_GITHUB_TOKEN in the test environment: ${MCP_GITHUB_TOKEN:-<unset>}"
 check "the canary is set as MCP_GITHUB_TOKEN" test "${MCP_GITHUB_TOKEN:-}" = "$CANARY"
 
 # The local ai feature must be the one installed (a published ai:2 installed later would
-# overwrite it). The installed package must match this checkout's source byte for byte.
-# The CLI mounts the (copied) checkout under /workspaces.
-REPO_AI="$(ls -d /workspaces/*/src/ai/scripts/duplo-ai 2>/dev/null | head -n 1)" || REPO_AI=""
-REPO_AI="${REPO_AI:-(no checkout under /workspaces)}"
+# overwrite it). scripts/test writes the fingerprint of this checkout's duplo-ai (bin/ and
+# lib/) into expected/; the installed package must have the same one. Without that file
+# (a run that did not go through scripts/test) the check fails.
+function duplo_ai_fingerprint() # $1=dir; keep identical to scripts/test
+{
+  (cd "$1" && find bin lib -type f | LC_ALL=C sort | xargs sha256sum) | sha256sum | cut -d' ' -f1
+}
 PKG_AI="$(npm root -g)/duplo-ai"
 echo "duplo-ai on PATH: $(command -v duplo-ai || echo '(none)') -> $(readlink -f "$(command -v duplo-ai)" || echo '?')"
-echo "installed package: $PKG_AI"; echo "checkout source: $REPO_AI"
+echo "installed package: $PKG_AI"
+WANT_FP="$(cat expected/duplo-ai.fingerprint 2>/dev/null)" || WANT_FP=""
+GOT_FP="$(duplo_ai_fingerprint "$PKG_AI")" || GOT_FP="(fingerprint failed)"
+echo "fingerprint of this checkout's duplo-ai: ${WANT_FP:-<missing: run through scripts/test>}"
+echo "fingerprint of the installed duplo-ai:   $GOT_FP"
+check "expected/duplo-ai.fingerprint exists (written by scripts/test)" test -n "$WANT_FP"
+check "installed duplo-ai is this checkout's source, not a published copy" test "$GOT_FP" = "$WANT_FP"
 echo "duplo-ai: $(duplo-ai --version || echo '(duplo-ai --version failed)')"
 echo "expected: $(cat expected/duplo-ai.version || echo '(no expected version)')"
 check "duplo-ai is the version this checkout ships" \
   test "$(duplo-ai --version)" = "$(tr -d '[:space:]' < expected/duplo-ai.version)"
-for part in bin lib; do
-  diff -r "$PKG_AI/$part" "$REPO_AI/$part" && echo "$part: identical" || echo "$part: DIFFERS"
-  check "installed duplo-ai $part is this checkout's source, not a published copy" \
-    diff -r "$PKG_AI/$part" "$REPO_AI/$part"
-done
 
 echo "claude plugin list --json:"
 PLUGINS="$(claude plugin list --json 2>&1)" && PL_RC=0 || PL_RC=$?

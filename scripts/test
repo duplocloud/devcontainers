@@ -145,11 +145,20 @@ function run_cli() {
   [ "$rc" -eq 0 ] || FAILED=$((FAILED + 1))
 }
 
+# Fingerprint of a duplo-ai package dir: sha256 of the sorted per-file sha256 lines of bin/ and
+# lib/. contract_sync computes the same value over the installed package, so keep the two
+# commands identical.
+function duplo_ai_fingerprint() # $1=dir
+{
+  (cd "$1" && find bin lib -type f | LC_ALL=C sort | xargs sha256sum) | sha256sum | cut -d' ' -f1
+}
+
 # Copies src/ and test/ to a temp dir, then in the copy: drops the ai-* features'
 # dependsOn on the published ai feature and adds the local "ai" feature (first) to every
-# scenario that lists an ai-* feature. Sets LOCAL_COPY. The working tree is not touched.
+# scenario that lists an ai-* feature, and writes the checkout's duplo-ai fingerprint to
+# test/ai-*/expected/duplo-ai.fingerprint (the container cannot see the checkout). Sets LOCAL_COPY. The working tree is not touched.
 function make_local_copy() {
-  local json scen tmp
+  local json scen tmp fp dir
   LOCAL_COPY="$(mktemp -d "${TMPDIR:-/tmp}/devc-local-ai.XXXXXX")"
   cp -a "$ROOT/src" "$ROOT/test" "$LOCAL_COPY/"
   for json in "$LOCAL_COPY"/src/*/devcontainer-feature.json; do
@@ -157,6 +166,10 @@ function make_local_copy() {
     jq --arg ref "$AI_REF" \
       'if .dependsOn[$ref] then del(.dependsOn[$ref]) | (if .dependsOn == {} then del(.dependsOn) else . end) | .installsAfter = ((.installsAfter // []) + ["./ai"]) else . end' \
       "$json" > "$tmp" && mv "$tmp" "$json"
+  done
+  fp="$(duplo_ai_fingerprint "$ROOT/src/ai/scripts/duplo-ai")"
+  for dir in "$LOCAL_COPY"/test/ai-*/expected; do
+    [ ! -d "$dir" ] || echo "$fp" > "$dir/duplo-ai.fingerprint"
   done
   for scen in "$LOCAL_COPY"/test/*/scenarios.json; do
     tmp="$scen.tmp"

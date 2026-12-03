@@ -31,6 +31,14 @@ calls="$(jit_argvs)"; echo "jit calls: $calls"
 check "on-create rc 0" test "$RC" -eq 0
 check "jit argv carries the tenant only" test "$calls" = '[["jit","update_kubeconfig","--tenant","test-tenant"]]'
 
+# Without jitAdmin the plan is dropped, even when DUPLO_PLAN is set.
+fresh_home
+OUT="$(env DUPLO_PLAN=envp HOME="$home" _REMOTE_USER_HOME="$home" PATH="$PWD/fakes/bin:$PATH" bash "$ON_CREATE" 2>&1)" && RC=0 || RC=$?
+echo "$OUT"; echo "rc=$RC"
+calls="$(jit_argvs)"; echo "jit calls with DUPLO_PLAN: $calls"
+check "plan env ignored rc 0" test "$RC" -eq 0
+check "plan dropped without admin" test "$calls" = '[["jit","update_kubeconfig","--tenant","test-tenant"]]'
+
 # Default PATH: this scenario installs no duploctl.
 OUT="$(env HOME="$home" _REMOTE_USER_HOME="$home" bash "$ON_CREATE" 2>&1)" && RC=0 || RC=$?
 echo "$OUT"; echo "rc=$RC"

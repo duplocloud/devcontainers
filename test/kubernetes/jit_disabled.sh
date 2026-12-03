@@ -32,6 +32,10 @@ calls=0; [ ! -s "$FAKE_LOG" ] || calls="$(wc -l < "$FAKE_LOG")"
 echo "recorded calls: $calls"
 check "on-create rc 0" test "$RC" -eq 0
 check "no duploctl calls recorded" test "$calls" -eq 0
+fake_path="$(env PATH="$PWD/fakes/bin:$PATH" bash -c 'command -v duploctl')"; echo "duploctl resolves to: $fake_path"
+check "fake duploctl first on PATH" test "$fake_path" = "$PWD/fakes/bin/duploctl"
+ls -ld "$home/.kube" 2>&1 || echo "no .kube dir"
+check "no .kube created" test ! -e "$home/.kube"
 check "reports JIT disabled" grep -qF "JIT authentication disabled" <<<"$OUT"
 check "kubectl still installed" kubectl version --client
 

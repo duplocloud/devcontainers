@@ -30,7 +30,7 @@ run_hook
 calls="$(jit_argvs)"; echo "jit calls: $calls"
 check "on-create rc 0" test "$RC" -eq 0
 check "jit argv from feature options" test "$calls" = '[["jit","update_kubeconfig","--admin","--plan","p1","--tenant","t1"]]'
-ls -ld "$home/.kube"
+ls -ld "$home/.kube" 2>&1 || echo "no .kube dir"
 check "kube dir created" test -d "$home/.kube"
 
 fresh_home

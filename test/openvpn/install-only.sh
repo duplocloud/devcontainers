@@ -20,7 +20,13 @@ export FAKE_LOG="$home/calls.jsonl"
 first="$(PATH="$PWD/fakes/bin:$PATH" bash -c 'command -v openvpn')"
 echo "openvpn resolves to: $first"
 check "fake openvpn is first on PATH" test "$first" = "$PWD/fakes/bin/openvpn"
-OUT="$(env HOME="$home" PATH="$PWD/fakes/bin:$PATH" bash /usr/local/share/openvpn-post-start.sh 2>&1)" && RC=0 || RC=$?
+# A config must exist so the hook reaches the autoConnect gate instead of the
+# missing-directory exit; root so a missing gate would hit the fake, not real openvpn.
+mkdir -p "$home/.config/openvpn"
+printf 'client\n' > "$home/.config/openvpn/vpnconfig.ovpn"
+printf 'u\np\n' > "$home/.config/openvpn/auth.txt"
+OUT="$(timeout 30 sudo env PATH="$PWD/fakes/bin:$PATH" FAKE_LOG="$FAKE_LOG" HOME="$home" XDG_CONFIG_HOME= bash /usr/local/share/openvpn-post-start.sh 2>&1)" && RC=0 || RC=$?
+sleep 3
 echo "$OUT"; echo "rc=$RC"
 calls="$(cat "$FAKE_LOG" 2>/dev/null || echo "(no fake log)")"
 echo "fake log: $calls"

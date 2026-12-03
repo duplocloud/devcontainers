@@ -34,7 +34,7 @@ export FAKE_LOG="$home/calls.jsonl"
 first="$(PATH="$PWD/fakes/bin:$PATH" bash -c 'command -v glab')"
 echo "glab resolves to: $first"
 check "fake glab is first on PATH" test "$first" = "$PWD/fakes/bin/glab"
-OUT="$(env HOME="$home" _REMOTE_USER_HOME="$home" PATH="$PWD/fakes/bin:$PATH" bash /usr/local/share/gitlab-on-create.sh 2>&1)" && RC=0 || RC=$?
+OUT="$(env HOME="$home" PATH="$PWD/fakes/bin:$PATH" bash /usr/local/share/gitlab-on-create.sh 2>&1)" && RC=0 || RC=$?
 echo "$OUT"; echo "rc=$RC"
 calls="$(cat "$FAKE_LOG" 2>/dev/null || echo "(no fake log)")"
 echo "fake log: $calls"

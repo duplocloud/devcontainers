@@ -25,12 +25,10 @@ echo "$OUT"; echo "rc=$RC"
 check "on-create rc 0" test "$RC" -eq 0
 
 dir="$home/.config/openvpn"
-got_cfg="$(cat "$dir/vpnconfig.ovpn" 2>&1)" || echo "cannot read vpnconfig.ovpn"
-echo "vpnconfig.ovpn: $got_cfg"
-check "vpnconfig.ovpn holds the config" test "$got_cfg" = "$CFG"
-got_auth="$(cat "$dir/auth.txt" 2>&1)" || echo "cannot read auth.txt"
-echo "auth.txt: $got_auth"
-check "auth.txt holds the credentials" test "$got_auth" = "$AUTH"
+echo "vpnconfig.ovpn bytes: $(od -c "$dir/vpnconfig.ovpn" | head -5)"
+check "vpnconfig.ovpn holds the config" diff <(printf '%s\n' "$CFG") "$dir/vpnconfig.ovpn"
+echo "auth.txt bytes: $(od -c "$dir/auth.txt" | head -5)"
+check "auth.txt holds the credentials" diff <(printf '%s\n' "$AUTH") "$dir/auth.txt"
 
 # Root so the hook skips its inner sudo, which would reset PATH and bypass the fake.
 OUT="$(timeout 30 sudo env PATH="$PWD/fakes/bin:$PATH" FAKE_LOG="$FAKE_LOG" HOME="$home" XDG_CONFIG_HOME= bash "$POST_START" 2>&1)" && RC=0 || RC=$?

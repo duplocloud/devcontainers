@@ -36,18 +36,27 @@ check "fake op is first on PATH" test "$resolved" = "$PWD/fakes/bin/op"
 # Sets OUT and RC; extra env assignments are passed as arguments.
 function run_hook() {
   home="$(mktemp -d)"
-  FAKE_LOG="$home/calls.jsonl"
+  FAKE_LOG="$home/calls.jsonl"; : > "$FAKE_LOG"
   OUT="$(env -u SSH_AUTH_SOCK -u OP_VAULT -u OP_VAULT_NAME -u OP_SERVICE_ACCOUNT_TOKEN -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN "$@" \
-    HOME="$home" _REMOTE_USER_HOME="$home" FAKE_LOG="$FAKE_LOG" PATH="$PWD/fakes/bin:$PATH" \
+    HOME="$home" _REMOTE_USER_HOME="$home" FAKE_LOG="$FAKE_LOG" FAKE_RESPONSES="${FAKE_RESPONSES:-}" PATH="$PWD/fakes/bin:$PATH" \
     timeout 20 bash "$ON_CREATE" 2>&1)" && RC=0 || RC=$?
   echo "$OUT"
   echo "rc=$RC"
 }
 
+# A tagged ssh item exists, so a run that ignored the missing vault would try to read it.
+responses="$(mktemp -d)"; mkdir -p "$responses/op"
+echo '[{"title":"deploy-key"}]' > "$responses/op/$("$PWD/fakes/bin/op" --key item list --tags ssh --format json).out"
+export FAKE_RESPONSES="$responses"
+
 run_hook OP_SERVICE_ACCOUNT_TOKEN=fake-not-a-secret
 check "token without a vault: rc 0" test "$RC" -eq 0
 check "token without a vault: warns about the vault" grep -qF "Warning: No vault configured!" <<<"$OUT"
 check "token without a vault: finishes" grep -qF "1Password CLI configuration complete!" <<<"$OUT"
+# autoSsh is on in this scenario: with no vault the key setup is skipped with a warning.
+check "token without a vault: warns SSH setup is incomplete" grep -qF "Warning: SSH key setup incomplete" <<<"$OUT"
+reads="$(jq -c -s 'map(select(.cli=="op" and .argv[0]=="read") | .argv)' "$FAKE_LOG" 2>&1 || echo missing)"; echo "read calls: $reads"
+check "token without a vault: no op read calls" test "$reads" = '[]'
 
 run_hook
 calls="$(wc -c < "$FAKE_LOG" 2>&1 || echo missing)"; echo "fake op log bytes: $calls"

@@ -426,15 +426,17 @@ function configure_auto_ssh() {
   
   echo "Found ${#secrets[@]} SSH secret(s) to configure"
   
+  local failed=false
   for secret in "${secrets[@]}"; do
     # Trim whitespace
     secret=$(echo "$secret" | xargs)
     if [ -n "$secret" ]; then
-      configure_ssh_key "$secret" || true
+      configure_ssh_key "$secret" || failed=true
     fi
   done
-  
+
   echo "SSH key configuration complete"
+  [ "$failed" = "false" ]
 }
 
 # Ensure known_hosts file exists
@@ -468,9 +470,13 @@ persist_line "op-session\.env" "$session_env_line"
 
 if [ "$OP_AUTHENTICATED" = "true" ]; then
   echo "1Password authenticated via: $OP_AUTH_METHOD"
-  configure_vault || true
+  ssh_warning="Warning: SSH key setup incomplete; re-run bash /usr/local/share/onepassword-on-create.sh after fixing the 1Password settings."
   ensure_known_hosts
-  configure_auto_ssh || echo "Warning: SSH key setup incomplete; re-run bash /usr/local/share/onepassword-on-create.sh after fixing the 1Password settings."
+  if configure_vault; then
+    configure_auto_ssh || echo "$ssh_warning"
+  elif [ "$AUTOSSH" = "true" ]; then
+    echo "$ssh_warning"
+  fi
 else
   echo "Warning: No 1Password authentication available"
   echo "Only the CLI has been installed. To use 1Password features, configure one of:"

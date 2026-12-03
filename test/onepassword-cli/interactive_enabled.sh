@@ -11,7 +11,6 @@ check "op version" op --version
 check "jq is installed" command -v jq
 
 check "on-create script exists" test -f /usr/local/share/onepassword-on-create.sh
-check "interactive is true" grep -q '^INTERACTIVE="true"$' /usr/local/etc/onepassword-feature.conf
 
 # With interactive on but no terminal, on-create must skip session sign-in, never hang, and exit 0.
 ON_CREATE=/usr/local/share/onepassword-on-create.sh

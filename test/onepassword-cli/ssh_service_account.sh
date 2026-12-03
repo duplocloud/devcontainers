@@ -31,7 +31,7 @@ function write_responses() {
 
 # Sets OUT and RC. Extra env assignments are passed as arguments.
 function run_hook() {
-  OUT="$(env -u SSH_AUTH_SOCK -u OP_VAULT -u OP_VAULT_NAME "$@" HOME="$home" _REMOTE_USER_HOME="$home" \
+  OUT="$(env -u SSH_AUTH_SOCK -u OP_VAULT -u OP_VAULT_NAME -u OP_CONNECT_HOST -u OP_CONNECT_TOKEN "$@" HOME="$home" _REMOTE_USER_HOME="$home" \
     OP_SERVICE_ACCOUNT_TOKEN=fake-not-a-secret FAKE_LOG="$FAKE_LOG" FAKE_RESPONSES="$FAKE_RESPONSES" \
     PATH="$PWD/fakes/bin:$PATH" timeout 60 bash "$ON_CREATE" 2>&1)" && RC=0 || RC=$?
   echo "$OUT"
@@ -52,14 +52,14 @@ write_responses "$FAKE_RESPONSES" vault-id-1 "$tmp/k" "$pubkey"
 # Run 1: vault name from the feature option.
 home="$(mktemp -d)"; FAKE_LOG="$home/calls.jsonl"
 run_hook
-reads="$(op_calls read)"; echo "read calls: $reads"
-gets="$(op_calls item)"; echo "item calls: $gets"
+reads="$(op_calls read || echo missing)"; echo "read calls: $reads"
+gets="$(op_calls item || echo missing)"; echo "item calls: $gets"
 mode="$(stat -c %a "$home/.ssh/deploy-key" 2>&1 || echo missing)"
 echo "private key mode: $mode"
 check "on-create rc 0" test "$RC" -eq 0
 check "private key mode is 600" test "$mode" = 600
-priv_fp="$(ssh-keygen -y -f "$home/.ssh/deploy-key" | cut -d' ' -f1,2)"
-pub_fp="$(cut -d' ' -f1,2 "$home/.ssh/deploy-key.pub")"
+priv_fp="$(ssh-keygen -y -f "$home/.ssh/deploy-key" 2>&1 | cut -d' ' -f1,2 || echo missing)"
+pub_fp="$(cut -d' ' -f1,2 "$home/.ssh/deploy-key.pub" 2>&1 || echo missing)"
 echo "derived public key: $priv_fp"; echo "stored public key:  $pub_fp"
 check "private key matches the public key" test "$priv_fp" = "$pub_fp"
 diff "$PWD/expected/ssh_config" "$home/.ssh/config" || echo "ssh config differs"
@@ -70,20 +70,19 @@ check "item get argv carry --vault ci-vault" jq -e -s 'map(select(.cli=="op" and
 # Run 2: same home again; keys already there, nothing is fetched and rc lines are not duplicated.
 : > "$FAKE_LOG"
 run_hook
-reads="$(op_calls read)"; echo "read calls on second run: $reads"
-fmt_bash="$(grep -c '^export OP_FORMAT=' "$home/.bashrc")"; echo "OP_FORMAT lines in .bashrc: $fmt_bash"
+reads="$(op_calls read || echo missing)"; echo "read calls on second run: $reads"
+fmt_bash="$(grep -c '^export OP_FORMAT=' "$home/.bashrc" || echo missing)"; echo "OP_FORMAT lines in .bashrc: $fmt_bash"
 check "second run rc 0" test "$RC" -eq 0
 check "second run fetches no keys" test "$reads" = '[]'
 check "OP_FORMAT persisted once in .bashrc" test "$fmt_bash" = 1
-if command -v zsh >/dev/null 2>&1; then
-  fmt_zsh="$(grep -c '^export OP_FORMAT=' "$home/.zshrc")"; echo "OP_FORMAT lines in .zshrc: $fmt_zsh"
-  check "OP_FORMAT persisted once in .zshrc" test "$fmt_zsh" = 1
-fi
+check "zsh is installed" command -v zsh
+fmt_zsh="$(grep -c '^export OP_FORMAT=' "$home/.zshrc" || echo missing)"; echo "OP_FORMAT lines in .zshrc: $fmt_zsh"
+check "OP_FORMAT persisted once in .zshrc" test "$fmt_zsh" = 1
 
 # Precedence: OP_VAULT from the environment beats the vault name option.
 home="$(mktemp -d)"; FAKE_LOG="$home/calls.jsonl"
 run_hook OP_VAULT=vault-id-1
-reads="$(op_calls read)"; echo "read calls with OP_VAULT: $reads"
+reads="$(op_calls read || echo missing)"; echo "read calls with OP_VAULT: $reads"
 check "OP_VAULT run rc 0" test "$RC" -eq 0
 check "op read argv use the vault id" test "$reads" = '[["read","op://vault-id-1/deploy-key/private key?ssh-format=openssh"],["read","op://vault-id-1/deploy-key/public key"]]'
 check "item get argv carry --vault vault-id-1" jq -e -s 'map(select(.cli=="op" and .argv[0]=="item" and .argv[1]=="get")) | length > 0 and all(.[]; .argv | index("--vault") as $i | $i != null and .[$i+1] == "vault-id-1")' "$FAKE_LOG"

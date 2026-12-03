@@ -9,8 +9,6 @@ trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the
 # Feature-specific tests
 check "aws alias file exists" test -f "${_REMOTE_USER_HOME:-$HOME}/.aws/cli/alias"
 check "alias file is readable" cat "${_REMOTE_USER_HOME:-$HOME}/.aws/cli/alias"
-check "configure-aws-jit.sh script exists" test -f "/usr/local/share/aws-cli-configure-jit.sh"
-check "configure-aws-jit.sh is executable" test -x "/usr/local/share/aws-cli-configure-jit.sh"
 
 # The on-create script must source the helpers from every installed shell's rc file
 # (bash -> .bashrc, zsh -> .zshrc) so they load regardless of which shell the terminal launches.

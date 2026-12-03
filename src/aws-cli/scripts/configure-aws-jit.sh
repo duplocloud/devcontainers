@@ -2,46 +2,53 @@
 set -e
 
 # AWS JIT Auto-Configuration Script
-# This script uses duploctl to automatically configure AWS CLI with JIT credentials
-# It honors AWS_CONFIG_FILE and AWS_PROFILE environment variables
+# Uses duploctl to configure the AWS CLI with JIT credentials. It honors the
+# AWS_CONFIG_FILE and AWS_PROFILE environment variables.
 #
-# NOTE: JIT enabled check is handled by the on-create hook before calling this script.
-# JIT options are expected to already be sourced by the caller.
+# Missing duploctl or missing credentials never fail container creation: the script
+# warns, prints the command to run later, and exits 0.
+#
+# The on-create hook checks that JIT is enabled before calling this script. The JIT
+# options are read from the install-time config here, because the hook's variables
+# are not exported to this child process.
 
-# Determine the profile name to use
+if [[ -f /usr/local/etc/aws-cli-feature.conf ]]; then
+  # shellcheck disable=SC1091
+  source /usr/local/etc/aws-cli-feature.conf
+fi
+
 PROFILE_NAME="${AWS_PROFILE:-default}"
 
 echo "Configuring AWS CLI with duploctl JIT credentials for profile: $PROFILE_NAME"
 
-# Verify duploctl is available
 if ! command -v duploctl &> /dev/null; then
-  echo "Error: duploctl command not found. Please ensure duploctl is installed and in PATH."
-  exit 1
+  echo "Warning: duploctl not found; skipping AWS JIT configuration."
+  echo "Install the duploctl feature, then run: duploctl jit update_aws_config $PROFILE_NAME"
+  exit 0
 fi
 
-# Build command arguments array
 DUPLOCTL_ARGS=("jit" "update_aws_config" "$PROFILE_NAME")
 
-# Add admin flag if enabled
-JITADMIN="${JITADMIN:-false}"
-if [[ "$JITADMIN" == "true" ]]; then
+if [[ "${JITADMIN:-false}" == "true" ]]; then
   DUPLOCTL_ARGS+=("--admin")
 fi
 
-# Add interactive flag if enabled
-JITINTERACTIVE="${JITINTERACTIVE:-false}"
-if [[ "$JITINTERACTIVE" == "true" ]]; then
-  DUPLOCTL_ARGS+=("--interactive")
+if [[ "${JITINTERACTIVE:-false}" == "true" ]]; then
+  if [ -t 0 ] && [ -t 1 ]; then
+    DUPLOCTL_ARGS+=("--interactive")
+  else
+    echo "Warning: Interactive mode requested but terminal is not interactive."
+    echo "Skipping --interactive flag."
+  fi
 fi
 
-# Run the duploctl command to update AWS config
-# The command will automatically honor AWS_CONFIG_FILE if set
-# It will inherit --host flag from duploctl configuration
-if duploctl "${DUPLOCTL_ARGS[@]}" 2>&1; then
+# duploctl honors AWS_CONFIG_FILE and inherits its own host configuration.
+RC=0
+duploctl "${DUPLOCTL_ARGS[@]}" 2>&1 || RC=$?
+if [[ "$RC" -eq 0 ]]; then
   echo "AWS CLI configuration updated successfully for profile: $PROFILE_NAME"
 else
-  echo "Error: Failed to configure AWS CLI using duploctl."
-  echo "This usually means duploctl is not properly configured."
-  echo "Please run 'duploctl configure' or ensure your duploctl configuration is set up correctly."
-  exit 1
+  echo "Warning: duploctl jit update_aws_config failed (exit code $RC); skipping."
+  echo "Sign in later with: duploctl jit update_aws_config $PROFILE_NAME"
 fi
+exit 0

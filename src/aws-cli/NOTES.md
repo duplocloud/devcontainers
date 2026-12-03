@@ -53,6 +53,10 @@ To enable interactive mode (useful for caching credentials), set `jitInteractive
 - Duploctl must be installed and properly configured
 - The duploctl feature should be installed before aws-cli (handled automatically via `installsAfter`)
 
+### Without credentials
+
+If duploctl is missing or `duploctl jit update_aws_config` fails (for example because you have not signed in), the feature prints a warning with the command to run later (`duploctl jit update_aws_config <profile>`) and carries on. It never fails container creation.
+
 ### Environment Variables
 
 - `AWS_PROFILE`: Specifies the profile name to create (defaults to `default`)

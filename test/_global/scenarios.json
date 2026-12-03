@@ -5,7 +5,7 @@
       "duploctl": {},
       "kubernetes": {},
       "aws-cli": {
-        "jit": false
+        "jit": true
       }
     }
   },

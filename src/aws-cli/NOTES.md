@@ -48,6 +48,8 @@ To enable interactive mode (useful for caching credentials), set `jitInteractive
 }
 ```
 
+Without a TTY (for example during container creation), `--interactive` is skipped with a warning.
+
 ### Requirements
 
 - Duploctl must be installed and properly configured
@@ -82,7 +84,7 @@ The generated command inherits the `--host`, `--admin`, and `--interactive` flag
 
 ### Troubleshooting
 
-If you see errors during container creation, you probably don't have [Duplocloud credentials configured](https://cli.duplocloud.com/). 
+If you see a duploctl warning during container creation, you probably don't have [Duplocloud credentials configured](https://cli.duplocloud.com/). 
 
 ### Manual Configuration
 

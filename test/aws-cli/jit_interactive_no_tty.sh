@@ -16,17 +16,13 @@ function run_hook() {
   echo "rc=$RC"
 }
 
-function jit_calls() {
-  jq -c -s 'map(select(.cli=="duploctl" and .argv[0]=="jit"))' "$FAKE_LOG"
-}
-
 function jit_argvs() {
   jq -c -s 'map(select(.cli=="duploctl" and .argv[0]=="jit") | .argv)' "$FAKE_LOG"
 }
 
 function fresh_home() {
   home="$(mktemp -d)"
-  export FAKE_LOG="$home/calls.jsonl" FAKE_RESPONSES="$PWD/fakes/responses"
+  export FAKE_LOG="$home/calls.jsonl"
 }
 
 fresh_home
@@ -37,5 +33,17 @@ check "on-create rc 0" test "$RC" -eq 0
 check "no --interactive without a tty" test "$calls" = '[["jit","update_aws_config","default"]]'
 check "warns that the terminal is not interactive" grep -qF "Interactive mode requested but terminal is not interactive" <<<"$OUT"
 check "says it skips the flag" grep -qF "Skipping --interactive flag." <<<"$OUT"
+
+# Positive case: under a pseudo-terminal the flag is passed through.
+fresh_home
+unset AWS_PROFILE
+script_path="$(command -v script)"; echo "script: $script_path"
+check "script(1) is available" test -n "$script_path"
+cmd="env HOME=$home _REMOTE_USER_HOME=$home PATH=$PWD/fakes/bin:$PATH bash $ON_CREATE"
+OUT="$(script -qec "$cmd" /dev/null 2>&1)" && RC=0 || RC=$?
+echo "$OUT"; echo "rc=$RC"
+calls="$(jit_argvs)"; echo "jit calls under a tty: $calls"
+check "tty on-create rc 0" test "$RC" -eq 0
+check "--interactive passed under a tty" test "$calls" = '[["jit","update_aws_config","default","--interactive"]]'
 
 _DONE=1; reportResults

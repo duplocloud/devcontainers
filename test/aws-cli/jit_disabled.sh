@@ -16,17 +16,13 @@ function run_hook() {
   echo "rc=$RC"
 }
 
-function jit_calls() {
-  jq -c -s 'map(select(.cli=="duploctl" and .argv[0]=="jit"))' "$FAKE_LOG"
-}
-
 function jit_argvs() {
   jq -c -s 'map(select(.cli=="duploctl" and .argv[0]=="jit") | .argv)' "$FAKE_LOG"
 }
 
 function fresh_home() {
   home="$(mktemp -d)"
-  export FAKE_LOG="$home/calls.jsonl" FAKE_RESPONSES="$PWD/fakes/responses"
+  export FAKE_LOG="$home/calls.jsonl"
 }
 
 fresh_home

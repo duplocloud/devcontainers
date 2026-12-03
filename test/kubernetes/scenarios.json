@@ -11,8 +11,9 @@
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "kubernetes": {
-        "jit": true,
-        "jitAdmin": true
+        "jitAdmin": true,
+        "plan": "p1",
+        "tenant": "t1"
       }
     }
   },
@@ -20,8 +21,15 @@
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
     "features": {
       "kubernetes": {
-        "jit": true,
         "tenant": "test-tenant"
+      }
+    }
+  },
+  "interactive_no_tty": {
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+    "features": {
+      "kubernetes": {
+        "jitInteractive": true
       }
     }
   }

@@ -6,15 +6,33 @@ set -o pipefail
 exec </dev/null
 trap '[ "${_DONE:-}" = 1 ] || { echo "test stopped before reportResults (see the failing check above)" >&2; exit 1; }' EXIT
 
-# Test that configuration file was created
-check "config-file-exists" test -f /usr/local/etc/kubernetes-feature.conf
+ON_CREATE=/usr/local/share/kubernetes-on-create.sh
 
-# Test that kubectl is available
-check "kubectl-installed" kubectl version --client
+# Run the installed on-create hook with the fake duploctl first on PATH.
+# Sets OUT and RC; the recorded calls land in $FAKE_LOG.
+function run_hook() {
+  OUT="$(env HOME="$home" _REMOTE_USER_HOME="$home" PATH="$PWD/fakes/bin:$PATH" bash "$ON_CREATE" 2>&1)" && RC=0 || RC=$?
+  echo "$OUT"
+  echo "rc=$RC"
+}
 
-# Test feature configuration values
-source /usr/local/etc/kubernetes-feature.conf
+function jit_argvs() {
+  jq -c -s 'map(select(.cli=="duploctl" and .argv[0]=="jit") | .argv)' "$FAKE_LOG"
+}
 
-check "jit-is-disabled" test "${JIT}" = "false"
+function fresh_home() {
+  home="$(mktemp -d)"
+  export FAKE_LOG="$home/calls.jsonl" FAKE_RESPONSES="$PWD/fakes/responses"
+}
+
+fresh_home
+run_hook
+ls -l "$FAKE_LOG" 2>&1 || echo "no call log"
+calls=0; [ ! -s "$FAKE_LOG" ] || calls="$(wc -l < "$FAKE_LOG")"
+echo "recorded calls: $calls"
+check "on-create rc 0" test "$RC" -eq 0
+check "no duploctl calls recorded" test "$calls" -eq 0
+check "reports JIT disabled" grep -qF "JIT authentication disabled" <<<"$OUT"
+check "kubectl still installed" kubectl version --client
 
 _DONE=1; reportResults

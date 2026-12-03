@@ -17,5 +17,21 @@
       "gitlab": {},
       "duploctl": {}
     }
+  },
+  "compose_ai_declarations": {
+    "image": "mcr.microsoft.com/devcontainers/python:3-3.13",
+    "features": {
+      "ai": {},
+      "atlassian": {},
+      "gitlab": {
+        "host": "gitlab.example.com"
+      },
+      "github": {},
+      "duploctl": {},
+      "gitkraken": {}
+    },
+    "remoteEnv": {
+      "MCP_GITHUB_TOKEN": "canary-leg8-7f3a"
+    }
   }
 }

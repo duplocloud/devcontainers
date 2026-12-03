@@ -1,0 +1,9 @@
+{
+  "plugins": [],
+  "mcp": [
+    "atlassian",
+    "duploctl",
+    "github",
+    "gitkraken"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "plugins": [
+    "atlassian",
+    "gitkraken"
+  ],
+  "mcp": [
+    "duploctl",
+    "github",
+    "gitlab",
+    "my-own"
+  ]
+}

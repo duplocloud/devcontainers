@@ -94,11 +94,13 @@ tar -xf "google-cloud-cli-linux-${GCLOUD_ARCH}.tar.gz" -C "$USER_HOME"
 rm "google-cloud-cli-linux-${GCLOUD_ARCH}.tar.gz"
 
 # Install gcloud CLI if Python is new enough; otherwise warn and continue.
+# --path-update/--command-completion off: on-create.sh owns the rc files (one block per shell);
+# the SDK installer would also edit the build user's ~/.bashrc, a duplicate when that user is root.
 if python_version_ok; then
   if command -v python3.12 >/dev/null 2>&1; then
-    CLOUDSDK_PYTHON="$(command -v python3.12)" "$USER_HOME/google-cloud-sdk/install.sh" --quiet --usage-reporting=false --path-update=true
+    CLOUDSDK_PYTHON="$(command -v python3.12)" "$USER_HOME/google-cloud-sdk/install.sh" --quiet --usage-reporting=false --path-update=false --command-completion=false
   else
-    CLOUDSDK_PYTHON="$(command -v python3)" "$USER_HOME/google-cloud-sdk/install.sh" --quiet --usage-reporting=false --path-update=true
+    CLOUDSDK_PYTHON="$(command -v python3)" "$USER_HOME/google-cloud-sdk/install.sh" --quiet --usage-reporting=false --path-update=false --command-completion=false
   fi
 else
   echo "Warning: Python >= 3.12 not available. Skipping gcloud installer."

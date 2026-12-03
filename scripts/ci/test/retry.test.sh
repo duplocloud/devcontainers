@@ -43,10 +43,11 @@ assert_eq "fails twice then succeeds: rc" 0 "$RC"
 assert_eq "fails twice then succeeds: attempts" 3 "$ATTEMPTS"
 assert_eq "fails twice then succeeds: sleeps" "3 6 " "$SLEEPS"
 
-run_retry always 7
-assert_eq "always failing: rc" 7 "$RC"
+# each attempt exits 10 + its number, so rc 13 proves the last code is returned
+run_retry always '$((10 + n))'
+assert_eq "always failing: rc" 13 "$RC"
 assert_eq "always failing: attempts" 3 "$ATTEMPTS"
-for want in "attempt 1/3 failed (exit 7); retrying in 3s" "attempt 2/3 failed (exit 7); retrying in 6s"; do
+for want in "attempt 1/3 failed (exit 11); retrying in 3s" "attempt 2/3 failed (exit 12); retrying in 6s"; do
   case "$ERR" in
     *"$want"*) ;;
     *) echo "FAIL: stderr lacks '${want}': ${ERR}"; FAILURES=$((FAILURES + 1)) ;;

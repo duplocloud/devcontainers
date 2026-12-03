@@ -152,4 +152,42 @@ export FAKE_ENV_KEYS=TMPDIR
 LOCAL_WORKSPACE_FOLDER="$TMP/host" WORKSPACE_FOLDER="$ROOT" st --fast kubernetes
 assert_eq "dood ok rc" 0 "$RC"
 assert_eq "dood TMPDIR" "$TMP/host/.devc-tmp" "$(jq -r 'select(.cli=="devcontainer") | .env.TMPDIR' "$FAKE_LOG" | head -n 1)"
+
+# Scenario runs use a temp copy where the ai-* features no longer dependsOn the published ai
+# feature and the scenarios list the local ai first; install runs and the working tree are
+# untouched. The snapshot CLI records what the copy looked like while the run was in progress.
+cat > "$TMP/bin/snapshot-cli" <<'SNAP'
+#!/usr/bin/env bash
+n="$(wc -l < "$SNAP_DIR/count" 2>/dev/null || echo 0)"
+echo x >> "$SNAP_DIR/count"
+pwd > "$SNAP_DIR/pwd.$n"
+cp src/ai-claude/devcontainer-feature.json "$SNAP_DIR/feature.$n" 2>/dev/null
+cp test/ai-claude/scenarios.json "$SNAP_DIR/scenarios.$n" 2>/dev/null
+printf "🔄 Testing 'a'\n✅  Passed 'a'!\nTest Passed!\n✅ Passed:      'x'\n"
+SNAP
+chmod +x "$TMP/bin/snapshot-cli"
+export SNAP_DIR="$TMP/snap"; mkdir -p "$SNAP_DIR"
+AI_REF="ghcr.io/duplocloud/devcontainers/ai:2"
+before="$(cd "$ROOT" && git status --porcelain=v1 | sha1sum; sha1sum src/ai-claude/devcontainer-feature.json test/ai-claude/scenarios.json)"
+RC=0; DEVCONTAINER="$TMP/bin/snapshot-cli" "$SCRIPT" --fast ai-claude > "$TMP/snap.out" 2>&1 || RC=$?
+assert_eq "local copy run rc" 0 "$RC"
+assert_eq "scenario run happens in a temp copy" "no" "$([ "$(cat "$SNAP_DIR/pwd.0")" = "$ROOT" ] && echo yes || echo no)"
+assert_eq "copy: ghcr ai dependsOn removed" "false" "$(jq --arg r "$AI_REF" '.dependsOn // {} | has($r)' "$SNAP_DIR/feature.0")"
+assert_eq "copy: installs after the local ai" "true" "$(jq '.installsAfter | index("./ai") != null' "$SNAP_DIR/feature.0")"
+assert_eq "copy: every ai-claude scenario lists the local ai first" "true" \
+  "$(jq 'all(.[]; .features | keys_unsorted | .[0] == "ai")' "$SNAP_DIR/scenarios.0")"
+assert_eq "tree still has the ghcr ai dependsOn" "true" \
+  "$(jq --arg r "$AI_REF" '.dependsOn | has($r)' "$ROOT/src/ai-claude/devcontainer-feature.json")"
+assert_eq "tree with_plugins scenario has no local ai" "false" \
+  "$(jq '.with_plugins.features | has("ai")' "$ROOT/test/ai-claude/scenarios.json")"
+after="$(cd "$ROOT" && git status --porcelain=v1 | sha1sum; sha1sum src/ai-claude/devcontainer-feature.json test/ai-claude/scenarios.json)"
+assert_eq "working tree untouched" "$before" "$after"
+left="$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'devc-local-ai.*' 2>/dev/null | wc -l | tr -d ' ')"
+assert_eq "temp copy removed afterwards" 0 "$left"
+
+# install-only runs keep the published dependency (they run in the working tree)
+rm -f "$SNAP_DIR"/*
+DEVCONTAINER="$TMP/bin/snapshot-cli" "$SCRIPT" --install-only --image debian:13 ai-claude > /dev/null 2>&1 || true
+assert_eq "install run happens in the working tree" "$ROOT" "$(cat "$SNAP_DIR/pwd.0")"
+assert_eq "install run keeps the ghcr ai dependsOn" "true" "$(jq --arg r "$AI_REF" '.dependsOn | has($r)' "$SNAP_DIR/feature.0")"
 finish

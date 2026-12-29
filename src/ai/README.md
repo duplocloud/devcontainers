@@ -64,7 +64,9 @@ Agents are named `claude`, `codex` and `antigravity`.
 
   and optionally `includesMcp` (`true` or `false`, default `true`): whether the plugin brings the declaration's MCP server for those agents.
 - `mcp` (optional) maps a server name to either:
-  - `{ "type": "http", "url": "...", "headers": { "Name": "value" } }`
+  - `{ "type": "http", "url": "...", "headers": { "Name": "value" }, "headersHelper": "command" }`
+
+    `headersHelper` (optional) is for Claude Code only: a command whose output is a JSON object of headers, run when Claude connects. Its headers win over `headers` with the same name, and when it fails Claude sends `headers` alone. Codex and Antigravity ignore it, so keep `headers` complete.
   - `{ "type": "stdio", "command": "...", "args": ["..."], "env": { "NAME": "value" } }`
 
 **Rule, per agent:** when any `plugins[]` entry lists the agent, that plugin is installed and the declaration's `mcp` is *not* registered for that agent (the plugin carries it). Otherwise every `mcp` server is registered. The exception is a plugin that does not carry the server for that agent: when every entry listing the agent has `"includesMcp": false`, the plugin is installed *and* the `mcp` servers are registered. In the example, Atlassian's repository gives Antigravity skills but no MCP server (Antigravity only loads a plugin's `mcp_config.json`), so Antigravity gets both the plugin and `mcp.atlassian`, while Claude gets only the plugin.

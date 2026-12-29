@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# gh-token - the GitHub token this container uses, from the first source that has one.
+#
+# Usage:
+#   gh-token                     print the token, for a pipe or $(gh-token)
+#   gh-token --show              print it even to a terminal
+#   gh-token --header            print {"Authorization": "Bearer <token>"}, for Claude Code's headersHelper
+#   gh-token --check [OWNER/REPO]
+#                                say where the token comes from, its kind, account, scopes and expiry, and
+#                                whether it can read OWNER/REPO. Never prints the token.
+#
+# Sources, first that has a token wins:
+#   1. MCP_GITHUB_TOKEN, set by you: no MCP_GITHUB_TOKEN_SOURCE, or one other than gh-login
+#   2. GH_TOKEN, set by you: when it differs from MCP_GITHUB_TOKEN
+#   3. MCP_GITHUB_TOKEN from the host's gh login: MCP_GITHUB_TOKEN_SOURCE=gh-login
+#   4. gh auth login inside this container
+# A token that GitHub refuses is reported, never skipped for the next source.
+#
+# Exit codes: 0 done; 1 no token, or the check failed; 2 usage, or a token refused to a terminal.
+set -euo pipefail
+
+PROG="gh-token"
+HOST="${GH_HOST:-github.com}"
+
+function usage()
+{
+  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+function say() # $1=message
+{
+  printf '%s: %s\n' "${PROG}" "$1"
+}
+
+function fail() # $1=exit code, $2=message
+{
+  printf '%s: %s\n' "${PROG}" "$2" >&2
+  exit "$1"
+}
+
+# Sets TOKEN, SOURCE and SET_BY_YOU. TOKEN stays empty when no source has one.
+function pick_token()
+{
+  local mcp="${MCP_GITHUB_TOKEN:-}"
+  local gh="${GH_TOKEN:-}"
+  local marker="${MCP_GITHUB_TOKEN_SOURCE:-}"
+  local own
+  TOKEN=""
+  SOURCE=""
+  SET_BY_YOU="no"
+  if [ -n "${mcp}" ] && [ "${marker}" != "gh-login" ]; then
+    TOKEN="${mcp}"
+    SOURCE="MCP_GITHUB_TOKEN, set by you${marker:+ (${marker})}"
+    SET_BY_YOU="MCP_GITHUB_TOKEN"
+  elif [ -n "${gh}" ] && [ "${gh}" != "${mcp}" ]; then
+    TOKEN="${gh}"
+    SOURCE="GH_TOKEN, set by you"
+    SET_BY_YOU="GH_TOKEN"
+  elif [ -n "${mcp}" ]; then
+    TOKEN="${mcp}"
+    SOURCE="MCP_GITHUB_TOKEN, from the host's gh login"
+  else
+    own="$(env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN gh auth token --hostname "${HOST}" 2> /dev/null || true)"
+    if [ -n "${own}" ]; then
+      TOKEN="${own}"
+      SOURCE="gh auth login in this container"
+    fi
+  fi
+}
+
+# GitHub's token formats change (an App installation token holds dots and dashes), so only what would break
+# the Authorization header or its JSON is refused: a quote, a backslash, white space or a control character,
+# which usually come from an .env line.
+function require_token()
+{
+  local breaks='[[:space:][:cntrl:]"\\]'
+  pick_token
+  if [ -z "${TOKEN}" ]; then
+    fail 1 "no GitHub token: set MCP_GITHUB_TOKEN (a fine-grained token is best), or run gh auth login"
+  fi
+  if [[ "${TOKEN}" =~ ${breaks} ]]; then
+    fail 1 "the token from ${SOURCE} holds a quote, backslash, space or line break, which no GitHub token has"
+  fi
+}
+
+function token_kind() # $1=token
+{
+  case "$1" in
+    github_pat_*) echo "fine-grained personal access token" ;;
+    ghp_*) echo "classic personal access token" ;;
+    gho_*) echo "OAuth token (gh auth login)" ;;
+    ghu_*) echo "GitHub App user token" ;;
+    ghs_*) echo "GitHub App installation token" ;;
+    *) echo "unknown kind" ;;
+  esac
+}
+
+# Sets RESPONSE to a GET's response as gh api -i gives it (status line, headers, body; CRs removed) and
+# API_ERROR to the last line gh wrote to stderr. The token travels in the environment, never in an argument.
+function api() # $1=path
+{
+  local -a cmd=(gh api -i --hostname "${HOST}" "$1")
+  local err
+  if command -v timeout > /dev/null; then
+    cmd=(timeout 10 "${cmd[@]}")
+  fi
+  err="$(mktemp)"
+  RESPONSE="$(GH_TOKEN="${TOKEN}" GH_ENTERPRISE_TOKEN="${TOKEN}" "${cmd[@]}" 2> "${err}" | tr -d '\r' || true)"
+  API_ERROR="$(tail -1 "${err}")"
+  rm -f "${err}"
+}
+
+# The response from its status line on: anything gh printed before it is not part of it.
+function from_http() # $1=response
+{
+  printf '%s\n' "$1" | sed -n '/^HTTP\//,$p'
+}
+
+function status_of() # $1=response
+{
+  from_http "$1" | sed -n '1s/^HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p'
+}
+
+function header_of() # $1=response, $2=header name
+{
+  from_http "$1" | sed -n '/^$/q;p' | grep -i "^$2:" | head -1 | cut -d: -f2- | sed 's/^ *//' || true
+}
+
+function check() # $1=OWNER/REPO or empty
+{
+  local repo="$1"
+  local response status scopes expiry login sso kind probe
+  require_token
+  kind="$(token_kind "${TOKEN}")"
+  say "token from ${SOURCE}"
+  if [ "${SET_BY_YOU}" = "MCP_GITHUB_TOKEN" ] && [ -n "${GH_TOKEN:-}" ] && [ "${GH_TOKEN}" != "${TOKEN}" ]; then
+    say "note: GH_TOKEN holds a different token, and gh itself uses that one"
+  fi
+  if [ "${SET_BY_YOU}" = "GH_TOKEN" ] && [ -n "${MCP_GITHUB_TOKEN:-}" ]; then
+    say "note: MCP_GITHUB_TOKEN holds a different token, and Codex and the static MCP header use that one"
+  fi
+
+  # An App installation token has no account of its own: GitHub answers /user with 403.
+  probe="user"
+  if [[ "${TOKEN}" == ghs_* ]]; then
+    probe="installation/repositories?per_page=1"
+  fi
+  api "${probe}"
+  response="${RESPONSE}"
+  status="$(status_of "${response}")"
+  if [ "${status}" != "200" ]; then
+    if [ "${status}" = "401" ]; then
+      say "GitHub refused the token (HTTP 401): it is expired, revoked or mistyped"
+    elif [ -z "${status}" ]; then
+      say "could not reach ${HOST}: ${API_ERROR:-no answer}"
+    else
+      say "GitHub answered HTTP ${status} for ${probe%%\?*}"
+    fi
+    if [ "${SET_BY_YOU}" != "no" ]; then
+      say "${SET_BY_YOU} was set on purpose, so no other source is tried: fix it or unset it"
+    fi
+    return 1
+  fi
+  scopes="$(header_of "${response}" x-oauth-scopes)"
+  expiry="$(header_of "${response}" github-authentication-token-expiration)"
+  login="$(from_http "${response}" | grep -o '"login": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/' || true)"
+  if [ "${probe}" != "user" ]; then
+    login="an app installation"
+    expiry="${expiry:-not reported (an installation token lasts at most an hour)}"
+  fi
+  say "kind: ${kind}; account: ${login:-unknown}; expires: ${expiry:-never}"
+  if [ -n "${scopes}" ]; then
+    say "scopes: ${scopes}"
+  fi
+  if [[ "${TOKEN}" == gho_* || "${TOKEN}" == ghp_* ]] && [[ ", ${scopes}," =~ ,\ (repo|admin:org|delete_repo), ]]; then
+    say "warning: this token reaches every repository its account can, until it is revoked; prefer a fine-grained token for one owner"
+  fi
+
+  if [ -z "${repo}" ]; then
+    return 0
+  fi
+  api "repos/${repo}"
+  response="${RESPONSE}"
+  status="$(status_of "${response}")"
+  sso="$(header_of "${response}" x-github-sso)"
+  if [ "${status}" = "200" ]; then
+    say "ok: ${repo} is readable"
+    return 0
+  fi
+  if [ -n "${sso}" ]; then
+    say "${repo}: the organization uses SSO and this token is not authorized for it (${sso})"
+  elif [ "${status}" = "404" ]; then
+    say "${repo}: not found, or this token cannot see it (HTTP 404)"
+  else
+    say "${repo}: GitHub answered HTTP ${status:-nothing}"
+  fi
+  return 1
+}
+
+MODE="print"
+SHOW="no"
+REPO=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --show) SHOW="yes" ;;
+    --header) MODE="header" ;;
+    --check)
+      MODE="check"
+      if [ $# -gt 1 ] && [[ "$2" != -* ]]; then
+        REPO="$2"
+        shift
+      fi
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+if [ -n "${REPO}" ] && ! [[ "${REPO}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+  fail 2 "--check takes OWNER/REPO, not ${REPO}"
+fi
+
+case "${MODE}" in
+  check)
+    check "${REPO}"
+    ;;
+  *)
+    if [ -t 1 ] && [ "${SHOW}" != "yes" ]; then
+      fail 2 "not printing a token to a terminal; use it in a pipe or \$(gh-token), or pass --show"
+    fi
+    require_token
+    if [ "${MODE}" = "header" ]; then
+      printf '{"Authorization": "Bearer %s"}\n' "${TOKEN}"
+    else
+      printf '%s\n' "${TOKEN}"
+    fi
+    ;;
+esac

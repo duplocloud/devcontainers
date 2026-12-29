@@ -117,3 +117,16 @@ test('loadDeclarations: includesMcp must be a boolean when present', (t) => {
   assert.equal(errors.length, 3);
   for (const error of errors) assert.match(error, /plugins\[0\]\.includesMcp must be true or false/);
 });
+
+test('loadDeclarations: headersHelper must be a non-empty string when present', (t) => {
+  const dir = tmpdir(t);
+  const http = (headersHelper) => ({ type: 'http', url: 'https://example.com/mcp', headersHelper });
+  write(dir, 'a-ok.json', { feature: 'a', mcp: { s: http('/usr/local/bin/gh-token --header') } });
+  write(dir, 'b-empty.json', { feature: 'b', mcp: { s: http('') } });
+  write(dir, 'c-array.json', { feature: 'c', mcp: { s: http(['gh-token']) } });
+
+  const { declarations, errors } = loadDeclarations(dir);
+  assert.deepEqual(declarations.map((d) => d.feature), ['a']);
+  assert.equal(errors.length, 2);
+  for (const error of errors) assert.match(error, /mcp\.s\.headersHelper must be a non-empty string/);
+});

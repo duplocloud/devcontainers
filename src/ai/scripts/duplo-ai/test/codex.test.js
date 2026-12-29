@@ -143,6 +143,19 @@ test('codex adapter: bearer header maps to bearer_token_env_var', (t) => {
   assert.doesNotMatch(fake.config() + JSON.stringify(fake.calls()), /secret-value/);
 });
 
+test('codex adapter: headersHelper is left out and the bearer header still maps', (t) => {
+  const fake = fakeCodex(t);
+  const result = codex.addMcp('github', {
+    type: 'http',
+    url: 'https://api.githubcopilot.com/mcp/',
+    headers: { Authorization: 'Bearer ${MCP_GITHUB_TOKEN}' },
+    headersHelper: '/usr/local/bin/gh-token --header',
+  });
+  assert.equal(result.ok, true, result.message);
+  assert.match(fake.config(), /bearer_token_env_var = "MCP_GITHUB_TOKEN"/);
+  assert.doesNotMatch(fake.config() + JSON.stringify(fake.calls()), /gh-token/);
+});
+
 test('codex adapter: other ${VAR} headers become env_http_headers, literals http_headers', (t) => {
   const fake = fakeCodex(t);
   const result = codex.addMcp('svc', {

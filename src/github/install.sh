@@ -124,7 +124,11 @@ else
   exit 1
 fi
 
+# gh-token: the token this container uses, from the first source that has one (see NOTES.md).
+install -m 755 "${FEATURE_DIR}/scripts/gh-token" /usr/local/bin/gh-token
+
 # Write the agent-neutral AI declaration read by `duplo-ai sync`.
+# Claude Code runs headersHelper when it connects and falls back to headers when the helper fails.
 function write_declaration()
 {
   local dir="/usr/local/share/duplocloud/ai.d"
@@ -138,7 +142,8 @@ function write_declaration()
     "github": {
       "type": "http",
       "url": "https://api.githubcopilot.com/mcp/",
-      "headers": { "Authorization": "Bearer ${MCP_GITHUB_TOKEN}" }
+      "headers": { "Authorization": "Bearer ${MCP_GITHUB_TOKEN}" },
+      "headersHelper": "/usr/local/bin/gh-token --header"
     }
   }
 }

@@ -1,8 +1,8 @@
 {
   "id": "github",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "name": "GitHub CLI",
-  "description": "Installs GitHub CLI (gh) with optional GitHub Copilot CLI",
+  "description": "Installs GitHub CLI (gh) and gh-token, with optional GitHub Copilot CLI",
   "documentationURL": "https://github.com/duplocloud/devcontainers/tree/main/src/github",
   "options": {
     "version": {
@@ -21,6 +21,7 @@
       "description": "Write an AI declaration (MCP server) that agent features install via duplo-ai sync"
     }
   },
+  "postStartCommand": "/usr/local/bin/gh-token --check || true",
   "customizations": {
     "vscode": {
       "extensions": [

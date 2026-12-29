@@ -23,13 +23,13 @@ Installs the GitHub CLI (`gh`), and optionally the GitHub Copilot CLI with `inst
 3. `MCP_GITHUB_TOKEN` copied from the host's `gh` login, marked `MCP_GITHUB_TOKEN_SOURCE=gh-login`.
 4. `gh auth login` inside the container.
 
-A token that GitHub refuses is reported, and `gh-token` never moves on to the next source.
+A token that GitHub refuses is reported, and `gh-token` never moves on to the next source. `GITHUB_TOKEN` is left out on purpose, although `gh` reads it (Codespaces and Actions set it): set `MCP_GITHUB_TOKEN` or `GH_TOKEN` instead.
 
 ```bash
 gh-token --check duplocloud/devcontainers
 ```
 
-prints where the token came from, its kind, account, scopes and expiry, and whether it can read that repository. A repository that answers 404, or an organization whose SSO has not authorized the token, fails the check. It never prints the token. The container runs `gh-token --check` once at every start; a failure is reported and never stops the container.
+prints where the token came from, its kind, account, scopes and expiry, and whether it can read that repository. A GitHub App installation token has no account, so it is checked through the repositories it can see. A repository that answers 404, or an organization whose SSO has not authorized the token, fails the check. It never prints the token. The container runs `gh-token --check` once at every start; a failure is reported and never stops the container.
 
 `gh-token` alone prints the token for a pipe or `$(gh-token)`, and refuses a terminal unless you add `--show`. `gh-token --header` prints `{"Authorization": "Bearer <token>"}` for an MCP client.
 
@@ -44,7 +44,7 @@ mkdir -p .secrets
 ( umask 077; printf 'MCP_GITHUB_TOKEN=%s\nMCP_GITHUB_TOKEN_SOURCE=gh-login\n' "$(gh auth token)" > .secrets/github.env )
 ```
 
-and read it in `devcontainer.json`:
+and read it in `devcontainer.json`. Docker reads the env file when it creates the container, so a new token there needs a rebuild, not a restart:
 
 ```json
 {
@@ -61,8 +61,9 @@ With the `ai` option on (the default), the feature writes `/usr/local/share/dupl
 
 Agent features (`ai-claude`, `ai-codex`, and `ai-gemini` for Antigravity) read it through `duplo-ai sync` and register the [GitHub MCP server](https://github.com/github/github-mcp-server) hosted at `https://api.githubcopilot.com/mcp/`.
 
-- **Claude Code** runs `gh-token --header` when it connects, so it uses the same token as `gh`. When `gh-token` fails, Claude sends the declaration's static `Authorization: Bearer ${MCP_GITHUB_TOKEN}` instead. `duplo-ai` registers the server at user scope, where Claude passes the helper your environment. In a project `.mcp.json` or a plugin, Claude removes variables whose names contain `TOKEN`, and `gh-token` would find only a `gh` login made in the container.
-- **Codex** maps the static header to `bearer_token_env_var = "MCP_GITHUB_TOKEN"`.
+- **Claude Code** runs `gh-token --header` when it connects, so it uses the token `gh-token --check` reports. When `gh-token` fails, Claude sends the declaration's static `Authorization: Bearer ${MCP_GITHUB_TOKEN}` instead. `duplo-ai` registers the server at user scope, where Claude passes the helper your environment. In a project `.mcp.json` or a plugin, Claude removes variables whose names contain `TOKEN`, and `gh-token` would find only a `gh` login made in the container.
+- **Codex** maps the static header to `bearer_token_env_var = "MCP_GITHUB_TOKEN"`. When your own `GH_TOKEN` differs from it, Codex still sends `MCP_GITHUB_TOKEN`; `gh-token --check` says so.
+- **A `GH_TOKEN` that `gh-token` refuses** (a quote or space in it) makes `--header` fail, and Claude then sends the static header, `MCP_GITHUB_TOKEN`, which may be the host's broader login. The check at container start reports the bad token.
 - **Antigravity skips this server.** It cannot expand environment variables in MCP headers.
 - **Without any token** the server answers HTTP 400, "Authorization header is badly formatted". Run `gh-token --check`.
 - **Why not `GITHUB_TOKEN` or `GH_TOKEN` in the declaration:** Claude Code blanks credential-named variables in MCP configuration, which breaks the official `github` plugin's header. `MCP_GITHUB_TOKEN` avoids that.

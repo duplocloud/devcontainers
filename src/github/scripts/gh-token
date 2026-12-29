@@ -68,16 +68,18 @@ function pick_token()
   fi
 }
 
-# A GitHub token is letters, digits and underscores. Anything else (a quote or a space from an .env line)
-# would also break the JSON header, so it is refused.
+# GitHub's token formats change (an App installation token holds dots and dashes), so only what would break
+# the Authorization header or its JSON is refused: a quote, a backslash, white space or a control character,
+# which usually come from an .env line.
 function require_token()
 {
+  local breaks='[[:space:][:cntrl:]"\\]'
   pick_token
   if [ -z "${TOKEN}" ]; then
     fail 1 "no GitHub token: set MCP_GITHUB_TOKEN (a fine-grained token is best), or run gh auth login"
   fi
-  if ! [[ "${TOKEN}" =~ ^[A-Za-z0-9_]+$ ]]; then
-    fail 1 "the token from ${SOURCE} holds a character no GitHub token has (a quote, space or line break?)"
+  if [[ "${TOKEN}" =~ ${breaks} ]]; then
+    fail 1 "the token from ${SOURCE} holds a quote, backslash, space or line break, which no GitHub token has"
   fi
 }
 
@@ -93,54 +95,76 @@ function token_kind() # $1=token
   esac
 }
 
-# Prints the response of a GET (status line, headers, body) as gh api -i gives it, CRs removed.
-# The token travels in the environment, never in an argument.
+# Sets RESPONSE to a GET's response as gh api -i gives it (status line, headers, body; CRs removed) and
+# API_ERROR to the last line gh wrote to stderr. The token travels in the environment, never in an argument.
 function api() # $1=path
 {
   local -a cmd=(gh api -i --hostname "${HOST}" "$1")
+  local err
   if command -v timeout > /dev/null; then
     cmd=(timeout 10 "${cmd[@]}")
   fi
-  GH_TOKEN="${TOKEN}" GH_ENTERPRISE_TOKEN="${TOKEN}" "${cmd[@]}" 2>&1 | tr -d '\r' || true
+  err="$(mktemp)"
+  RESPONSE="$(GH_TOKEN="${TOKEN}" GH_ENTERPRISE_TOKEN="${TOKEN}" "${cmd[@]}" 2> "${err}" | tr -d '\r' || true)"
+  API_ERROR="$(tail -1 "${err}")"
+  rm -f "${err}"
+}
+
+# The response from its status line on: anything gh printed before it is not part of it.
+function from_http() # $1=response
+{
+  printf '%s\n' "$1" | sed -n '/^HTTP\//,$p'
 }
 
 function status_of() # $1=response
 {
-  printf '%s\n' "$1" | sed -n '1s/^HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p'
+  from_http "$1" | sed -n '1s/^HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p'
 }
 
 function header_of() # $1=response, $2=header name
 {
-  printf '%s\n' "$1" | sed -n '/^$/q;p' | grep -i "^$2:" | head -1 | cut -d: -f2- | sed 's/^ *//' || true
+  from_http "$1" | sed -n '/^$/q;p' | grep -i "^$2:" | head -1 | cut -d: -f2- | sed 's/^ *//' || true
 }
 
 function check() # $1=OWNER/REPO or empty
 {
   local repo="$1"
-  local response status scopes expiry login sso kind
+  local response status scopes expiry login sso kind probe
   require_token
   kind="$(token_kind "${TOKEN}")"
   say "token from ${SOURCE}"
   if [ "${SET_BY_YOU}" = "MCP_GITHUB_TOKEN" ] && [ -n "${GH_TOKEN:-}" ] && [ "${GH_TOKEN}" != "${TOKEN}" ]; then
     say "note: GH_TOKEN holds a different token, and gh itself uses that one"
   fi
+  if [ "${SET_BY_YOU}" = "GH_TOKEN" ] && [ -n "${MCP_GITHUB_TOKEN:-}" ]; then
+    say "note: MCP_GITHUB_TOKEN holds a different token, and Codex and the static MCP header use that one"
+  fi
 
-  response="$(api user)"
+  # An App installation token has no account of its own: GitHub answers /user with 403.
+  probe="user"
+  if [[ "${TOKEN}" == ghs_* ]]; then
+    probe="installation/repositories?per_page=1"
+  fi
+  api "${probe}"
+  response="${RESPONSE}"
   status="$(status_of "${response}")"
   if [ "${status}" != "200" ]; then
     if [ "${status}" = "401" ]; then
       say "GitHub refused the token (HTTP 401): it is expired, revoked or mistyped"
     elif [ -z "${status}" ]; then
-      say "could not reach ${HOST}: $(printf '%s\n' "${response}" | tail -1)"
+      say "could not reach ${HOST}: ${API_ERROR:-no answer}"
     else
-      say "GitHub answered HTTP ${status} for the token's own account"
+      say "GitHub answered HTTP ${status} for ${probe%%\?*}"
     fi
     if [ "${SET_BY_YOU}" != "no" ]; then
       say "${SET_BY_YOU} was set on purpose, so no other source is tried: fix it or unset it"
     fi
     return 1
   fi
-  login="$(printf '%s\n' "${response}" | grep -o '"login": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/' || true)"
+  login="$(from_http "${response}" | grep -o '"login": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/' || true)"
+  if [ "${probe}" != "user" ]; then
+    login="an app installation"
+  fi
   scopes="$(header_of "${response}" x-oauth-scopes)"
   expiry="$(header_of "${response}" github-authentication-token-expiration)"
   say "kind: ${kind}; account: ${login:-unknown}; expires: ${expiry:-never}"
@@ -154,7 +178,8 @@ function check() # $1=OWNER/REPO or empty
   if [ -z "${repo}" ]; then
     return 0
   fi
-  response="$(api "repos/${repo}")"
+  api "repos/${repo}"
+  response="${RESPONSE}"
   status="$(status_of "${response}")"
   sso="$(header_of "${response}" x-github-sso)"
   if [ "${status}" = "200" ]; then

@@ -23,7 +23,20 @@ if [ "$1" = "auth" ] && [ "$2" = "token" ]; then
   exit 0
 fi
 path="${!#}"
+[ -z "${FAKE_NOISY:-}" ] || echo "hint: a notice gh prints before the response" >&2
+if [ -n "${FAKE_OFFLINE:-}" ]; then
+  echo "error connecting to api.github.com" >&2
+  exit 1
+fi
 case "${GH_TOKEN}:${path}" in
+  ghs_*:user)
+    printf 'HTTP/2.0 403 Forbidden\r\n\r\n{"message":"Resource not accessible by integration"}\n'
+    echo "gh: Resource not accessible by integration (HTTP 403)" >&2
+    exit 1
+    ;;
+  ghs_*good*:installation/repositories*)
+    printf 'HTTP/2.0 200 OK\r\nGitHub-Authentication-Token-Expiration: 2026-12-29 04:00:00 UTC\r\n\r\n{"total_count":1}\n'
+    ;;
   *_good*:user)
     printf 'HTTP/2.0 200 OK\r\nX-Oauth-Scopes: %s\r\n%s\r\n\r\n{"login":"octo","id":1}\n' \
       "${FAKE_SCOPES:-}" "${FAKE_EXPIRY:+GitHub-Authentication-Token-Expiration: ${FAKE_EXPIRY}}"
@@ -143,6 +156,33 @@ expect "404 is explained" has "not found, or this token cannot see it"
 run MCP_GITHUB_TOKEN="${MINE}" -- --check acme/sso; expect "SSO fails" rc_is 1
 expect "SSO is explained with its link" has "not authorized for it (required; url=https://github.com/orgs/acme/sso"
 run MCP_GITHUB_TOKEN="${MINE}" -- --check 'acme/x;rm' ; expect "a bad OWNER/REPO is a usage error" rc_is 2
+
+# Token formats, noise and the network
+APP="ghs_123_good.eyJhbGciOi-J9.sig-nature_x"
+run MCP_GITHUB_TOKEN="${APP}" -- ; expect "an App installation token with dots and dashes is printed" has "${APP}"
+run MCP_GITHUB_TOKEN="${APP}" -- --header
+expect "and given as a header" [ "${OUT}" = "{\"Authorization\": \"Bearer ${APP}\"}" ]
+run MCP_GITHUB_TOKEN="${APP}" -- --check acme/ok
+expect "an installation token passes the check without /user" rc_is 0
+expect "it is named as an app installation" has "account: an app installation"
+expect "with its expiry" has "expires: 2026-12-29 04:00:00 UTC"
+expect "and the repository test still runs" has "ok: acme/ok is readable"
+
+run MCP_GITHUB_TOKEN="${MINE}" FAKE_NOISY=1 -- --check acme/ok
+expect "a line gh prints on stderr first does not fail a good token" rc_is 0
+expect "the account is still read" has "account: octo"
+
+run MCP_GITHUB_TOKEN="${MINE}" FAKE_OFFLINE=1 -- --check
+expect "no answer from the network fails the check" rc_is 1
+expect "and says what gh said" has "could not reach github.com: error connecting to api.github.com"
+
+run FAKE_LOGIN_TOKEN="${INSIDE}" -- --header
+expect "--header with only a login in the container" [ "${OUT}" = "{\"Authorization\": \"Bearer ${INSIDE}\"}" ]
+
+run MCP_GITHUB_TOKEN="${HOSTS}" MCP_GITHUB_TOKEN_SOURCE=gh-login GH_TOKEN="${OTHER}" -- --check
+expect "your GH_TOKEN over the host's login: Codex's token is named" has "MCP_GITHUB_TOKEN holds a different token"
+
+run MCP_GITHUB_TOKEN="github_pat_a b" -- ; expect "a token with a space is refused" rc_is 1
 
 # Output and safety
 run MCP_GITHUB_TOKEN="${MINE}" -- --header

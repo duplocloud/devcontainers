@@ -14,6 +14,7 @@ check "declaration content" node -e "
   if (m.type !== 'http') process.exit(1);
   if (m.url !== 'https://api.githubcopilot.com/mcp/') process.exit(1);
   if (m.headers.Authorization !== 'Bearer \${MCP_GITHUB_TOKEN}') process.exit(1);
+  if (m.headersHelper !== '/usr/local/bin/gh-token --header') process.exit(1);
 "
 
 reportResults

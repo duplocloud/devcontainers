@@ -22,6 +22,13 @@ check "declaration is world readable" bash -c "[ \"\$(stat -c %a ${DECL})\" = 64
 check "ai.d is world readable" bash -c "[ \"\$(stat -c %a /usr/local/share/duplocloud/ai.d)\" = 755 ]"
 check "declaration names the MCP url" grep -q '"url": "https://api.githubcopilot.com/mcp/"' "${DECL}"
 check "token reference is literal" grep -qF '${MCP_GITHUB_TOKEN}' "${DECL}"
+check "declaration names the header helper" grep -q '"headersHelper": "/usr/local/bin/gh-token --header"' "${DECL}"
+
+check "gh-token is installed" test -x /usr/local/bin/gh-token
+check "gh-token prints its usage" bash -c "gh-token --help | grep -q -- --check"
+check "gh-token without a token exits 1" bash -c "env -u MCP_GITHUB_TOKEN -u GH_TOKEN -u GITHUB_TOKEN HOME=\$(mktemp -d) gh-token </dev/null >/dev/null 2>&1; [ \$? -eq 1 ]"
+check "gh-token gives the token it was set" bash -c "[ \"\$(MCP_GITHUB_TOKEN=github_pat_test gh-token </dev/null)\" = github_pat_test ]"
+check "gh-token --header is the helper's JSON" bash -c "[ \"\$(MCP_GITHUB_TOKEN=github_pat_test gh-token --header </dev/null)\" = '{\"Authorization\": \"Bearer github_pat_test\"}' ]"
 
 # Report results
 reportResults

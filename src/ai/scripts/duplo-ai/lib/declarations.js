@@ -52,6 +52,7 @@ function checkMcpServer(server, where) {
   if (server.type === 'http') {
     if (!isString(server.url)) return `${where}.url must be a non-empty string`;
     if (server.headers !== undefined && !isStringMap(server.headers)) return `${where}.headers must map names to strings`;
+    if (server.headersHelper !== undefined && !isString(server.headersHelper)) return `${where}.headersHelper must be a non-empty string`;
     return null;
   }
   if (server.type === 'stdio') {

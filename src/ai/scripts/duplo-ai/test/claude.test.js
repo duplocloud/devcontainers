@@ -121,6 +121,21 @@ test('claude adapter: installPlugin reports the CLI error and does not install s
   assert.deepEqual(writes(fake.calls()), [['plugin', 'install', 'x@acme-tools', '--scope', 'user']]);
 });
 
+test('claude adapter: addMcp http passes headersHelper through beside headers', (t) => {
+  const fake = fakeClaude(t);
+  const server = {
+    type: 'http',
+    url: 'https://api.githubcopilot.com/mcp/',
+    headers: { Authorization: 'Bearer ${MCP_GITHUB_TOKEN}' },
+    headersHelper: '/usr/local/bin/gh-token --header',
+  };
+
+  const result = claude.addMcp('github', server);
+  assert.equal(result.ok, true, result.message);
+  const [argv] = writes(fake.calls());
+  assert.deepEqual(JSON.parse(argv[3]), server);
+});
+
 test('claude adapter: addMcp http passes headers with ${VAR} unexpanded', (t) => {
   const fake = fakeClaude(t);
   withEnv(t, { MCP_GITHUB_TOKEN: 'secret-value' });

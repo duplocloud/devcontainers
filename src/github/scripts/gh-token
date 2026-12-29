@@ -161,12 +161,13 @@ function check() # $1=OWNER/REPO or empty
     fi
     return 1
   fi
+  scopes="$(header_of "${response}" x-oauth-scopes)"
+  expiry="$(header_of "${response}" github-authentication-token-expiration)"
   login="$(from_http "${response}" | grep -o '"login": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/' || true)"
   if [ "${probe}" != "user" ]; then
     login="an app installation"
+    expiry="${expiry:-not reported (an installation token lasts at most an hour)}"
   fi
-  scopes="$(header_of "${response}" x-oauth-scopes)"
-  expiry="$(header_of "${response}" github-authentication-token-expiration)"
   say "kind: ${kind}; account: ${login:-unknown}; expires: ${expiry:-never}"
   if [ -n "${scopes}" ]; then
     say "scopes: ${scopes}"

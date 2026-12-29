@@ -35,7 +35,8 @@ case "${GH_TOKEN}:${path}" in
     exit 1
     ;;
   ghs_*good*:installation/repositories*)
-    printf 'HTTP/2.0 200 OK\r\nGitHub-Authentication-Token-Expiration: 2026-12-29 04:00:00 UTC\r\n\r\n{"total_count":1}\n'
+    printf 'HTTP/2.0 200 OK\r\n%s\r\n\r\n{"total_count":1}\n' \
+      "$([ -n "${FAKE_NO_EXPIRY:-}" ] && echo 'X-Fake: no expiry header' || echo 'GitHub-Authentication-Token-Expiration: 2026-12-29 04:00:00 UTC')"
     ;;
   *_good*:user)
     printf 'HTTP/2.0 200 OK\r\nX-Oauth-Scopes: %s\r\n%s\r\n\r\n{"login":"octo","id":1}\n' \
@@ -183,6 +184,10 @@ run MCP_GITHUB_TOKEN="${HOSTS}" MCP_GITHUB_TOKEN_SOURCE=gh-login GH_TOKEN="${OTH
 expect "your GH_TOKEN over the host's login: Codex's token is named" has "MCP_GITHUB_TOKEN holds a different token"
 
 run MCP_GITHUB_TOKEN="github_pat_a b" -- ; expect "a token with a space is refused" rc_is 1
+run MCP_GITHUB_TOKEN='github_pat_a\b' -- ; expect "a token with a backslash is refused" rc_is 1
+run MCP_GITHUB_TOKEN='github_pat_a"b' -- --header ; expect "a token with a quote is refused for the header" rc_is 1
+run MCP_GITHUB_TOKEN="ghs_9_good.no-expiry" FAKE_NO_EXPIRY=1 -- --check
+expect "an installation token without an expiry header is not called never-expiring" has "not reported (an installation token lasts at most an hour)"
 
 # Output and safety
 run MCP_GITHUB_TOKEN="${MINE}" -- --header
